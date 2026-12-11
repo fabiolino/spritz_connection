@@ -46,6 +46,8 @@ export async function notifyNewPublicEvent(supabaseAdmin, event) {
   if (!subscriptions?.length) return 0;
 
   const userIds = [...new Set(subscriptions.map((s) => s.user_id).filter(Boolean))];
+  if (!userIds.length) return 0;
+
   const { data: preferences, error: prefsError } = await supabaseAdmin
     .from("notification_prefs")
     .select("user_id, new_events")
@@ -57,9 +59,8 @@ export async function notifyNewPublicEvent(supabaseAdmin, event) {
   }
 
   // Une préférence absente conserve le comportement prévu par l'application : activée par défaut.
-  const enabled = new Set((preferences || []).filter((p) => p.new_events !== false).map((p) => p.user_id));
-  const recipients = subscriptions.filter((s) => enabled.has(s.user_id));
-  if (!recipients.length) return 0;
+  const disabled = new Set((preferences || []).filter((p) => p.new_events === false).map((p) => p.user_id));
+  const recipients = subscriptions.filter((s) => s.user_id && !disabled.has(s.user_id));
 
   const payload = JSON.stringify({
     title: "Nouvelle soirée Spritz Connection",

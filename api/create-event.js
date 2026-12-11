@@ -4,6 +4,7 @@
 // pour rester sous la limite de fonctions serverless du plan Vercel Hobby.
 
 import { notifyWaitlist } from "./_waitlist.js";
+import { notifyNewPublicEvent } from "./_push.js";
 import { createClient } from "@supabase/supabase-js";
 import { geocodeAddress } from "./_geocode.js";
 
@@ -208,6 +209,11 @@ export default async function handler(req, res) {
         await replaceOptions(created.id, sourceOptions);
       }
 
+      // Une duplication publique constitue une nouvelle publication.
+      await notifyNewPublicEvent(supabaseAdmin, created).catch((err) => {
+        console.error("Notifications du nouvel événement non envoyées :", err);
+      });
+
       return res.status(200).json({ event: created });
     }
 
@@ -313,6 +319,11 @@ export default async function handler(req, res) {
     if (Array.isArray(options) && options.length > 0) {
       await replaceOptions(data.id, options);
     }
+
+    // Un incident push ne doit jamais annuler la création de l'événement.
+    await notifyNewPublicEvent(supabaseAdmin, data).catch((err) => {
+      console.error("Notifications du nouvel événement non envoyées :", err);
+    });
 
     return res.status(200).json({ event: data });
   } catch (err) {

@@ -2,7 +2,7 @@
 import { supabase } from "./supabaseClient";
 
 // Clé publique VAPID (la clé privée correspondante est stockée côté serveur uniquement)
-const VAPID_PUBLIC_KEY = "BDsTEbwC_Q4tzO1eu5Y9-Rosp6wm2Z2tCEOWsFnXNaC3pfkR3YLR0uZZYRlXVXagRE7FMgHsoZixTwJw0iwUlTg";
+const VAPID_PUBLIC_KEY = "BDuxEIUQeoXVGNByXOLeE68pl0FvoM-y00e6WTkujYS6TBNn0vGRgUcZGHKorH5qRcFCjEmrQK-qjbCGVX5Yp5k";
 
 export const PREF_LABELS = [
   { key: "new_events", label: "Nouveaux événements", hint: "Dès qu'une soirée est publiée" },

@@ -21,7 +21,7 @@ import { addToSpritzList, checkUnsubscribeSignature, unsubscribe } from "./_brev
 import { buildIcs } from "./_calendar.js";
 import { joinWaitlist } from "./_waitlist.js";
 import { rateEvent } from "./_ratings.js";
-import { announceNewEvents } from "./_announce.js";
+import { announceNewEvents, remindUpcomingEvents } from "./_announce.js";
 import { contactEventInfo, eventPhotos, saveEventContact, mediaUploadUrl, mediaRegister } from "./_contacts.js";
 import { qrPng, isUuid, venueCheckin, doorPayment } from "./_checkin.js";
 
@@ -186,7 +186,14 @@ export default async function handler(req, res) {
       const { data: setting } = await supabaseAdmin.from("app_settings").select("value").eq("key", "announce_secret").maybeSingle();
       if (!setting?.value || req.body.secret !== setting.value) return res.status(401).json({ error: "Non autorisé" });
       const result = await announceNewEvents(supabaseAdmin, { dry: !!req.body.dry });
-      return res.status(200).json({ ok: true, result });
+      let reminders = [];
+      try {
+        reminders = await remindUpcomingEvents(supabaseAdmin, { dry: !!req.body.dry });
+      } catch (err) {
+        console.error("Erreur relance J-5:", err);
+        reminders = [{ error: String(err.message || err) }];
+      }
+      return res.status(200).json({ ok: true, result, reminders });
     } catch (err) {
       console.error("Erreur annonce:", err);
       return res.status(500).json({ error: "Erreur serveur" });

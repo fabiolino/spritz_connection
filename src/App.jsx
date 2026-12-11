@@ -39,6 +39,7 @@ import Communities from "./pages/Communities.jsx";
 import CommunityJoin from "./pages/CommunityJoin.jsx";
 import Soirees from "./pages/Soirees.jsx";
 import BroadcastBanner from "./components/BroadcastBanner.jsx";
+import NotifyBanner from "./components/NotifyBanner.jsx";
 import BottomNav, { NAV_HEIGHT, useBottomNavVisible } from "./components/BottomNav.jsx";
 import { useIsDesktop } from "./lib/useIsDesktop";
 // Après la connexion par lien magique, renvoie vers la page mémorisée (ex. un événement)
@@ -89,6 +90,7 @@ export default function App() {
       <Frame>
         <AfterLoginRedirect />
         <BroadcastBanner />
+        <NotifyBanner />
         <Routes>
           <Route path="/" element={<Feed />} />
           <Route path="/event/:id" element={<EventDetail />} />

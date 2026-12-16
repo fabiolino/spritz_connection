@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { RefreshCw, Phone, Users, Mail, Share, PlusSquare, ScanLine, CheckCircle2, Undo2 } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
 import TicketScanner, { checkin } from "../components/TicketScanner.jsx";
+import VenueEvents, { markVenuePaid } from "../components/VenueEvents.jsx";
 
 function euro(n) {
   const v = Number(n) || 0;
@@ -120,6 +121,7 @@ export default function VenueSpace() {
             <ScanLine size={22} /> Scanner les billets
           </button>
         )}
+        {data && <VenueEvents token={token} venue={data.venue} onChange={load} />}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 }}>
           <span style={{ fontSize: 12, color: colors.muted }}>
             {updatedAt ? `Mis à jour à ${updatedAt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · actualisation automatique` : "Chargement…"}
@@ -147,7 +149,7 @@ export default function VenueSpace() {
 
         {data && upcoming.length === 0 && (
           <div style={{ ...card, padding: 18, textAlign: "center", color: colors.muted, fontSize: 14 }}>
-            Aucune soirée Spritz Connection à venir chez vous pour le moment.
+            Aucune soirée à venir chez vous pour le moment.
           </div>
         )}
 
@@ -188,6 +190,17 @@ export default function VenueSpace() {
 
 function EventBlock({ e, past, token, onChange }) {
   const [busy, setBusy] = useState(null);
+  async function confirmPaid(p) {
+    if (!window.confirm(`Confirmer que ${p.name} a bien payé sur votre lien SumUp ?`)) return;
+    setBusy(p.code);
+    try {
+      await markVenuePaid(token, e.id, p.code);
+    } catch (err) {
+      window.alert(err.message);
+    }
+    setBusy(null);
+    onChange?.();
+  }
   async function mark(p, undo) {
     if (undo && !window.confirm(`Annuler l'entrée de ${p.name} ?`)) return;
     setBusy(p.code);
@@ -277,6 +290,15 @@ function EventBlock({ e, past, token, onChange }) {
                 {p.status}
               </div>
               {p.due > 0 && <div style={{ fontSize: 14, fontWeight: 800, color: colors.navy, marginTop: 4 }}>{euro(p.due)}</div>}
+              {!past && e.venueManaged && p.unpaidLink && p.code && (
+                <button
+                  onClick={() => confirmPaid(p)}
+                  disabled={busy === p.code}
+                  style={{ marginTop: 6, display: "block", marginLeft: "auto", background: colors.olive, color: "#fff", border: "none", borderRadius: 20, padding: "5px 10px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}
+                >
+                  € Paiement reçu
+                </button>
+              )}
               {p.paid > 0 && <div style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>{euro(p.paid)} payé</div>}
               {!past && p.code && (
                 p.checkedInAt ? (

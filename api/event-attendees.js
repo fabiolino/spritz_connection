@@ -303,7 +303,7 @@ export default async function handler(req, res) {
       const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
       const { data: events } = await supabaseAdmin
         .from("events")
-        .select("id, title, event_date, seats, taken, price_member, price_nonmember")
+        .select("id, title, event_date, seats, taken, price_member, price_nonmember, venue_managed")
         .eq("venue_id", venue.id)
         .eq("approved", true)
         .gte("event_date", since)
@@ -357,6 +357,7 @@ export default async function handler(req, res) {
           title: ev.title,
           event_date: ev.event_date,
           seats: ev.seats,
+          venueManaged: !!ev.venue_managed,
           places: participants.reduce((n, p) => n + p.quantity, 0),
           newcomers: participants.filter((p) => p.firstTime).length,
           arrived: participants.filter((p) => p.checkedInAt).reduce((n, p) => n + p.quantity, 0),

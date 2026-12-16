@@ -66,6 +66,18 @@ const MEMBERSHIP_PRICE = 25; // doit rester aligné avec Join.jsx et Register.js
 
 // ADVANCE_PRICE_FOR_ALL (tarif « réservation à l'avance » pour tous) : voir api/_registration.js
 
+// Soirée gérée par un lieu partenaire (formule « l'app seule ») : c'est le lieu qui confirme
+// lui-même les paiements reçus sur son SumUp, depuis son espace. Il ne peut pas le faire en
+// 15 minutes : la place reste donc réservée 24 h, et jamais au-delà du début de la soirée.
+const VENUE_HOLD_HOURS = 24;
+function venueHoldExpiresAt(event, now = Date.now()) {
+  if (!event?.venue_managed) return null;
+  const start = new Date(event.event_date).getTime();
+  const hold = now + VENUE_HOLD_HOURS * 3600 * 1000;
+  const end = Number.isFinite(start) && start > now ? Math.min(hold, start) : hold;
+  return new Date(end).toISOString();
+}
+
 async function getUserFromRequest(req) {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
@@ -299,7 +311,7 @@ async function handleExternalReservation(req, res) {
 
   const { data: event } = await supabaseAdmin
     .from("events")
-    .select("id, price_member, price_nonmember, sumup_link, approved, is_free, seats, taken")
+    .select("id, price_member, price_nonmember, sumup_link, approved, is_free, seats, taken, event_date, venue_managed")
     .eq("id", eventId)
     .maybeSingle();
   if (!event || !event.approved || !event.sumup_link) {
@@ -343,7 +355,7 @@ async function handleExternalReservation(req, res) {
       amount,
       paid: false,
       external: true,
-      reservation_expires_at: reservationExpiresAt()
+      reservation_expires_at: venueHoldExpiresAt(event) || reservationExpiresAt()
     });
   } catch (err) {
     console.error("Erreur réservation externe:", err);

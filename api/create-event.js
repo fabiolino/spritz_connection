@@ -110,6 +110,186 @@ async function deleteEventCascade(eventId) {
   return error;
 }
 
+// ---------- Soirées créées par un lieu partenaire (formule « l'app seule ») ----------
+// Le lieu s'identifie avec le code de son lien privé /lieu/<code> (venues.access_token).
+// Il ne peut créer, modifier ou supprimer que les soirées de son propre lieu.
+// Une soirée payante se règle par le lien de paiement SumUp du lieu (events.sumup_link) :
+// l'argent arrive directement sur son compte SumUp, la réservation sert de justificatif.
+// Ses soirées sont publiques : tous les inscrits de l'app les voient, comme les autres.
+const VENUE_FIELDS = "id, title, description, event_date, address, phone, price_member, price_nonmember, seats, taken, category, sumup_link, cover_photo_url, venue_id, venue_managed";
+
+function cleanText(value, max) {
+  return String(value == null ? "" : value).trim().slice(0, max);
+}
+
+function readVenueEvent(body, venue) {
+  const title = cleanText(body.title, 120);
+  const description = cleanText(body.description, 4000);
+  const address = cleanText(body.address, 300) || venue.address || "";
+  const phone = cleanText(body.phone, 40) || venue.contact_phone || "";
+  const price = Math.max(0, Math.round((Number(String(body.price ?? "").replace(",", ".")) || 0) * 100) / 100);
+  const seats = Math.max(0, parseInt(body.seats, 10) || 0);
+  const sumupLink = cleanText(body.sumupLink, 500);
+  const coverPhotoUrl = cleanText(body.coverPhotoUrl, 500);
+  const category = cleanText(body.category, 40) || "autre";
+
+  if (!title) return { error: "Donnez un titre à la soirée." };
+  if (!body.event_date) return { error: "Indiquez la date et l'heure de la soirée." };
+  if (!address) return { error: "Indiquez l'adresse de la soirée." };
+  if (!phone) return { error: "Indiquez un numéro de téléphone de contact." };
+  if (price > 0 && !/^https:\/\/\S+$/i.test(sumupLink)) {
+    return { error: "Pour une soirée payante, collez votre lien de paiement SumUp (il commence par https://)." };
+  }
+  if (sumupLink && !/^https:\/\/\S+$/i.test(sumupLink)) {
+    return { error: "Le lien de paiement doit commencer par https://" };
+  }
+  if (coverPhotoUrl && !/^https:\/\/\S+$/i.test(coverPhotoUrl)) {
+    return { error: "Le lien de la photo doit commencer par https://" };
+  }
+
+  const eventDate = parisToISO(String(body.event_date));
+  if (Number.isNaN(new Date(eventDate).getTime())) return { error: "Date de la soirée invalide." };
+
+  return {
+    row: {
+      title,
+      organizer: venue.name,
+      description,
+      event_date: eventDate,
+      address,
+      phone,
+      // Un seul prix pour tous (le tarif membre est réservé aux soirées Spritz Connection).
+      price_member: price,
+      price_nonmember: price,
+      seats,
+      category,
+      visibility: "public",
+      venue_id: venue.id,
+      sumup_link: price > 0 ? sumupLink : null,
+      is_free: price <= 0,
+      cover_photo_url: coverPhotoUrl || null
+    }
+  };
+}
+
+async function handleVenue(req, res) {
+  const { venueToken, action, eventId } = req.body;
+  const tok = String(venueToken || "").trim();
+  if (!/^[0-9a-f]{16,64}$/.test(tok)) return res.status(401).json({ error: "Lien d'accès invalide" });
+  const { data: venue } = await supabaseAdmin
+    .from("venues")
+    .select("id, name, address, contact_phone")
+    .eq("access_token", tok)
+    .maybeSingle();
+  if (!venue) return res.status(401).json({ error: "Lien d'accès invalide ou désactivé" });
+
+  // Toute action sur une soirée existante vérifie qu'elle appartient bien à ce lieu.
+  async function ownEvent() {
+    if (!eventId) return null;
+    const { data } = await supabaseAdmin.from("events").select(VENUE_FIELDS).eq("id", eventId).maybeSingle();
+    // Seules les soirées créées par le lieu lui-même : jamais celles organisées par Spritz Connection.
+    return data && data.venue_id === venue.id && data.venue_managed ? data : null;
+  }
+
+  if (action === "venue-list") {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { data } = await supabaseAdmin
+      .from("events")
+      .select(VENUE_FIELDS)
+      .eq("venue_id", venue.id)
+      .eq("venue_managed", true)
+      .gte("event_date", since)
+      .order("event_date", { ascending: true });
+    return res.status(200).json({ events: data || [] });
+  }
+
+  if (action === "venue-delete") {
+    const ev = await ownEvent();
+    if (!ev) return res.status(404).json({ error: "Soirée introuvable" });
+    const { count } = await supabaseAdmin
+      .from("registrations")
+      .select("id", { count: "exact", head: true })
+      .eq("event_id", ev.id);
+    if (count > 0) {
+      return res.status(409).json({
+        error: "Cette soirée a déjà des réservations : elle ne peut plus être supprimée ici. Contactez Spritz Connection pour l'annuler et prévenir les inscrits."
+      });
+    }
+    const error = await deleteEventCascade(ev.id);
+    if (error) throw error;
+    return res.status(200).json({ success: true });
+  }
+
+  // Le lieu confirme (ou annule) un paiement reçu sur son lien SumUp, par le code de réservation.
+  if (action === "venue-mark-paid") {
+    const ev = await ownEvent();
+    if (!ev) return res.status(404).json({ error: "Soirée introuvable" });
+    const code = cleanText(req.body.code, 40);
+    if (!code) return res.status(400).json({ error: "Code de réservation manquant" });
+    const paid = req.body.paid !== false;
+    const { data: reg } = await supabaseAdmin
+      .from("registrations")
+      .select("id, paid, external, reservation_expired_at, reservation_expires_at")
+      .eq("event_id", ev.id)
+      .eq("ticket_code", code)
+      .maybeSingle();
+    if (!reg || !reg.external) return res.status(404).json({ error: "Réservation introuvable" });
+    if (reg.reservation_expired_at || (paid && reg.reservation_expires_at && new Date(reg.reservation_expires_at) <= new Date() && !reg.paid)) {
+      return res.status(409).json({ error: "Le délai de réservation est écoulé : les places ont été libérées." });
+    }
+    if (reg.paid === paid) return res.status(200).json({ ok: true, changed: false });
+    const { error } = await supabaseAdmin
+      .from("registrations")
+      .update({ paid, paid_at: paid ? new Date().toISOString() : null })
+      .eq("id", reg.id)
+      .eq("paid", !paid)
+      .is("reservation_expired_at", null);
+    if (error) throw error;
+    return res.status(200).json({ ok: true, changed: true });
+  }
+
+  const parsed = readVenueEvent(req.body, venue);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const row = parsed.row;
+  const { latitude, longitude } = await geocodeAddress(row.address);
+
+  if (action === "venue-update") {
+    const ev = await ownEvent();
+    if (!ev) return res.status(404).json({ error: "Soirée introuvable" });
+    if (row.seats > 0 && row.seats < (ev.taken || 0)) {
+      return res.status(400).json({ error: `Il y a déjà ${ev.taken} places réservées : le nombre de places ne peut pas être plus bas.` });
+    }
+    const { data, error } = await supabaseAdmin
+      .from("events")
+      .update({ ...row, latitude, longitude })
+      .eq("id", ev.id)
+      .select(VENUE_FIELDS)
+      .single();
+    if (error) throw error;
+    await notifyWaitlist(supabaseAdmin, data.id);
+    return res.status(200).json({ event: data });
+  }
+
+  if (action === "venue-create") {
+    if (new Date(row.event_date).getTime() < Date.now()) {
+      return res.status(400).json({ error: "La date de la soirée est déjà passée." });
+    }
+    const { data, error } = await supabaseAdmin
+      .from("events")
+      .insert({ ...row, taken: 0, approved: true, venue_managed: true, latitude, longitude })
+      .select("*")
+      .single();
+    if (error) throw error;
+    await notifyNewPublicEvent(supabaseAdmin, data).catch((err) => {
+      console.error("Notifications du nouvel événement non envoyées :", err);
+    });
+    const { id, title, event_date } = data;
+    return res.status(200).json({ event: { id, title, event_date } });
+  }
+
+  return res.status(400).json({ error: "Action inconnue" });
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Méthode non autorisée" });
@@ -137,6 +317,17 @@ export default async function handler(req, res) {
     coverPhotoUrl,
     options
   } = req.body;
+
+  // Un lieu partenaire (formule « l'app seule ») gère ses propres soirées depuis son
+  // espace /lieu/<code>, sans mot de passe administrateur : voir handleVenue plus bas.
+  if (req.body.venueToken && !adminSecret) {
+    try {
+      return await handleVenue(req, res);
+    } catch (err) {
+      console.error("Erreur soirée lieu:", err);
+      return res.status(500).json({ error: "Erreur serveur" });
+    }
+  }
 
   if (!adminSecret || adminSecret !== process.env.ADMIN_SECRET) {
     return res.status(401).json({ error: "Mot de passe administrateur incorrect" });

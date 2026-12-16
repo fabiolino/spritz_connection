@@ -35,6 +35,7 @@ import TableCard from "./pages/TableCard.jsx";
 import Updates from "./pages/Updates.jsx";
 import Privacy from "./pages/Privacy.jsx";
 import Conditions from "./pages/Conditions.jsx";
+import VenueTerms from "./pages/VenueTerms.jsx";
 import Communities from "./pages/Communities.jsx";
 import CommunityJoin from "./pages/CommunityJoin.jsx";
 import Soirees from "./pages/Soirees.jsx";
@@ -120,6 +121,7 @@ export default function App() {
           <Route path="/nouveautes" element={<Updates />} />
           <Route path="/confidentialite" element={<Privacy />} />
           <Route path="/conditions" element={<Conditions />} />
+          <Route path="/conditions-lieux" element={<VenueTerms />} />
           <Route path="/communities" element={<Communities />} />
           <Route path="/c/:code" element={<CommunityJoin />} />
           <Route path="/soirees" element={<Soirees />} />

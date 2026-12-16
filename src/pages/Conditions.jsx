@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
 
-const UPDATED = "13 novembre 2026";
+const UPDATED = "16 décembre 2026";
 const CONTACT = "fabio@spritzconnection.fr";
 
 const SECTIONS = [
@@ -52,7 +52,14 @@ const SECTIONS = [
     ]
   },
   {
-    title: "7. Organisateur et contact",
+    title: "7. Soirées organisées directement par un lieu partenaire",
+    paragraphs: [
+      "Certaines soirées sont créées et organisées directement par un lieu partenaire (restaurant, bar, salle), dont le nom figure comme organisateur sur la fiche de la soirée. Pour ces soirées, le lieu est l'organisateur et le vendeur : le paiement est versé directement sur son compte SumUp, et c'est lui qui confirme la réception du paiement.",
+      "Spritz Connection met à disposition l'application (publication de la soirée, réservation, billet, rappels) mais n'organise pas ces soirées. Toute question sur leur déroulement, leur annulation ou leur remboursement s'adresse au lieu organisateur ; Spritz Connection peut aider à transmettre la demande."
+    ]
+  },
+  {
+    title: "8. Éditeur de l'application et contact",
     paragraphs: [
       "Spritz Connection est édité par Fabio Casilli, entrepreneur individuel, SIRET 877 504 050 00015, 41 rue de la Procession, 75015 Paris, France.",
       `Pour toute question relative à une réservation : ${CONTACT}.`

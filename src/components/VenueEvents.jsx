@@ -264,7 +264,10 @@ export default function VenueEvents({ token, venue, onChange }) {
           >
             {busy ? "Enregistrement…" : editingId ? "Enregistrer" : "Publier la soirée"}
           </button>
-          <p style={{ ...hint, textAlign: "center" }}>La soirée est visible par tous les inscrits de Spritz Connection.</p>
+          <p style={{ ...hint, textAlign: "center" }}>
+            La soirée est visible par tous les inscrits de Spritz Connection. En la publiant, vous acceptez les{" "}
+            <a href="/conditions-lieux" target="_blank" rel="noreferrer" style={{ color: colors.blue }}>conditions des lieux partenaires</a>.
+          </p>
         </form>
       )}
     </div>

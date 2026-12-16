@@ -12,6 +12,7 @@ import { useCategories } from "../lib/CategoriesContext";
 import { CategoryIcon } from "../lib/eventIcons";
 import { eventCover } from "../lib/covers";
 import { shareContent } from "../lib/share";
+import WhatsAppContact from "../components/WhatsAppContact.jsx";
 
 
 const RADII = [5, 10, 20];
@@ -572,6 +573,7 @@ export default function Feed() {
       >
         <HelpCircle size={15} /> Aide &amp; FAQ
       </button>
+      <WhatsAppContact variant="button" message="Ciao ! J'ai une question sur Spritz Connection." style={{ marginBottom: 10, fontSize: 13 }} />
       {isAdminUser(user) && (
       <button
         onClick={() => navigate("/admin")}

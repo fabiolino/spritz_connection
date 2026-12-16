@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronDown, HelpCircle } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
+import WhatsAppContact from "../components/WhatsAppContact.jsx";
 
 const FAQ = [
   {
@@ -17,7 +18,7 @@ const FAQ = [
       },
       {
         q: "Comment annuler ma participation ?",
-        a: "Pour un événement gratuit, ouvre ton billet (Mon compte › Mes billets) et touche « Annuler mon inscription ». Pour un événement payant, contacte l'organisateur via le téléphone affiché sur la fiche — ou reporte ta participation (question suivante)."
+        a: "Pour un événement gratuit, ouvre ton billet (Mon compte › Mes billets) et touche « Annuler mon inscription ». Pour un événement payant, écris-nous sur WhatsApp (bouton en bas de la fiche de la soirée) — ou reporte ta participation (question suivante)."
       },
       {
         q: "Un imprévu : je peux changer de date pour un événement payant ?",
@@ -25,7 +26,7 @@ const FAQ = [
       },
       {
         q: "Je ne trouve pas mon paiement, que faire ?",
-        a: "Vérifie d'abord ta boîte mail (confirmation SumUp). Si le souci persiste, contacte l'organisateur avec le numéro affiché sur l'événement."
+        a: "Vérifie d'abord ta boîte mail (confirmation SumUp). Si le souci persiste, écris-nous sur WhatsApp (bouton en bas de cette page)."
       }
     ]
   },
@@ -72,7 +73,7 @@ const FAQ = [
       },
       {
         q: "Je dois me reconnecter tout le temps, c'est normal ?",
-        a: "Non — une fois connecté, tu dois rester connecté. Si ça arrive, essaie de fermer complètement puis rouvrir l'app ; si le souci persiste, contacte-nous."
+        a: "Non — une fois connecté, tu dois rester connecté. Si ça arrive, essaie de fermer complètement puis rouvrir l'app ; si le souci persiste, écris-nous sur WhatsApp (bouton en bas de cette page)."
       }
     ]
   }
@@ -145,9 +146,12 @@ export default function Help() {
         </div>
       ))}
 
-      <p style={{ fontSize: 12, color: colors.muted, textAlign: "center", marginTop: 20 }}>
-        Une autre question ? Contacte l'organisateur de l'événement concerné, ou l'équipe Spritz Connection.
-      </p>
+      <WhatsAppContact
+        title="Une autre question ?"
+        message="Ciao ! J'ai une question sur Spritz Connection."
+        subtitle="Écris-nous directement sur WhatsApp : on te répond vite."
+        style={{ marginTop: 20 }}
+      />
     </div>
   );
 }

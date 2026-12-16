@@ -68,6 +68,7 @@ ${short ? `<p style="margin:14px 0 0;font-size:14.5px;line-height:1.6;color:${IN
 <tr><td align="center" style="padding:20px 24px 8px"><a href="${esc(url)}" style="display:inline-block;background:${ORANGE};color:#fff;border-radius:12px;padding:14px 26px;font-weight:700;font-size:16px;text-decoration:none">Réserver ma place</a></td></tr>
 <tr><td align="center" style="padding:4px 24px 18px;font-size:13px;color:${MUTED}">${esc(note)}</td></tr>
 <tr><td style="padding:16px 24px 22px;font-size:12px;color:${MUTED};line-height:1.5;border-top:1px solid #EADFC4">
+Une question ? <a href="https://wa.me/33685563062" style="color:#1DA851;font-weight:700;text-decoration:none">Écris-nous sur WhatsApp</a><br>
 A presto ! — Fabio, Spritz Connection<br>
 Toutes nos soirées sont dans l'app : <a href="${appUrl()}" style="color:${ORANGE}">spritz-connection.vercel.app</a><br><br>
 Tu reçois cet email car tu es inscrit·e à la liste Spritz Connection. <a href="{{ unsubscribe }}" style="color:${MUTED}">Se désinscrire</a>
@@ -233,6 +234,7 @@ export function buildUpdateHtml(update) {
 <tr><td style="padding:22px 24px 4px">${paras}</td></tr>
 <tr><td align="center" style="padding:10px 24px 22px"><a href="${esc(url)}" style="display:inline-block;background:${ORANGE};color:#fff;border-radius:12px;padding:14px 26px;font-weight:700;font-size:16px;text-decoration:none">Ouvrir l'app</a></td></tr>
 <tr><td style="padding:16px 24px 22px;font-size:12px;color:${MUTED};line-height:1.5;border-top:1px solid #EADFC4">
+Une question ? <a href="https://wa.me/33685563062" style="color:#1DA851;font-weight:700;text-decoration:none">Écris-nous sur WhatsApp</a><br>
 A presto ! — Fabio, Spritz Connection<br><br>
 Tu reçois cet email car tu es inscrit·e à la liste Spritz Connection. <a href="{{ unsubscribe }}" style="color:${MUTED}">Se désinscrire</a>
 </td></tr></table></td></tr></table></body></html>`;

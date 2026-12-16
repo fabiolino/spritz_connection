@@ -13,6 +13,7 @@ import { ADVANCE_PRICE_FOR_ALL, onlineEntryPrice, groupEntryPrice, isFormulaEven
 import GroupForm, { Stepper, emptyGroup, groupPayload, groupError } from "../components/GroupForm.jsx";
 import { eventInviteUrl } from "../lib/invite";
 import InviteButtons from "../components/InviteButtons.jsx";
+import WhatsAppContact from "../components/WhatsAppContact.jsx";
 import { NotifyPrompt } from "../components/Notifications.jsx";
 import FindTicket from "../components/FindTicket.jsx";
 import CommunityOnEvent from "../components/CommunityOnEvent.jsx";
@@ -1005,6 +1006,12 @@ export default function EventDetail() {
         {event.visibility !== "private" && new Date(event.event_date) > new Date() && (
           <InviteButtons event={event} url={eventInviteUrl(id, null, profile?.referral_code)} style={{ marginTop: -12, marginBottom: 26 }} />
         )}
+
+        <WhatsAppContact
+          message={`Ciao ! J'ai une question sur la soirée « ${event.title} » du ${new Date(event.event_date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" })}.`}
+          subtitle="Une question sur cette soirée, une réservation de groupe ou un besoin particulier ? Écris-nous sur WhatsApp."
+          style={{ marginBottom: 26 }}
+        />
 
         <div id="souvenirs" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
           <SectionTitle style={{ margin: 0 }}>Photos et vidéos de la soirée</SectionTitle>

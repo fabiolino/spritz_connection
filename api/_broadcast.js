@@ -106,10 +106,11 @@ export function buildBroadcastEmail(b, { name, email }) {
 <tr><td style="padding:22px 24px 4px">${first ? `<p style="margin:0 0 12px;font-size:15px">Ciao ${esc(first)},</p>` : ""}${paras}</td></tr>
 <tr><td align="center" style="padding:10px 24px 22px"><a href="${esc(link)}" style="display:inline-block;background:${ORANGE};color:#fff;border-radius:12px;padding:14px 26px;font-weight:700;font-size:16px;text-decoration:none">${b.url ? "Voir dans l'app" : "Ouvrir l'app"}</a></td></tr>
 <tr><td style="padding:16px 24px 22px;font-size:12px;color:${MUTED};line-height:1.5;border-top:1px solid #EADFC4">
+Une question ? <a href="https://wa.me/33685563062" style="color:#1DA851;font-weight:700;text-decoration:none">Écris-nous sur WhatsApp</a><br>
 A presto ! — Spritz Connection<br><br>
 Tu reçois cet email car tu as un compte sur l'app Spritz Connection. <a href="${esc(unsub)}" style="color:${MUTED}">Se désinscrire</a>
 </td></tr></table></td></tr></table></body></html>`;
-  const text = `${first ? `Ciao ${first},\n\n` : ""}${b.body}\n\n${link}\n\nA presto ! — Spritz Connection\nSe désinscrire : ${unsub}`;
+  const text = `${first ? `Ciao ${first},\n\n` : ""}${b.body}\n\n${link}\n\nUne question ? Écris-nous sur WhatsApp : https://wa.me/33685563062\n\nA presto ! — Spritz Connection\nSe désinscrire : ${unsub}`;
   return { subject: b.title, html, text, unsubscribe: unsub };
 }
 

@@ -9,6 +9,7 @@ import { useCategories } from "../lib/CategoriesContext";
 import { CategoryIcon } from "../lib/eventIcons";
 import { NotificationSettings } from "../components/Notifications.jsx";
 import ReferralCard from "../components/ReferralCard.jsx";
+import WhatsAppContact from "../components/WhatsAppContact.jsx";
 
 const GENDERS = [
   { id: "femme", label: "Femme" },
@@ -348,6 +349,8 @@ export default function Account() {
       </button>
 
       <NotificationSettings />
+
+      <WhatsAppContact message="Ciao ! J'ai une question sur Spritz Connection." subtitle="Un souci avec ton compte, un billet ou une soirée ? Écris-nous sur WhatsApp." style={{ marginBottom: 16 }} />
 
       {isAdminUser(user) && (
       <button

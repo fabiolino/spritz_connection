@@ -6,6 +6,7 @@ import { colors, fonts } from "../lib/theme";
 import { NotifyPrompt } from "../components/Notifications.jsx";
 import { InstallAppPrompt } from "../components/InstallAppPrompt.jsx";
 import { RescheduleTicket } from "../components/RescheduleTicket.jsx";
+import WhatsAppContact from "../components/WhatsAppContact.jsx";
 import QRCode from "qrcode";
 
 // QR code du billet : il contient l'adresse de ce billet, scannée à l'entrée depuis l'espace lieu
@@ -479,6 +480,11 @@ export default function Ticket() {
             </div>
           )}
 
+          <WhatsAppContact
+            message={`Ciao ! J'ai une question sur mon billet${ticket.event?.title ? ` pour « ${ticket.event.title} »` : ""}${ticket.code ? ` (code ${ticket.code})` : ""}.`}
+            subtitle="Un souci avec ton billet, ton paiement ou ta venue ? Écris-nous sur WhatsApp."
+            style={{ marginTop: 18 }}
+          />
           <InstallAppPrompt style={{ marginTop: 18 }} />
           {!isMembership && <NotifyPrompt style={{ marginTop: 12 }} />}
         </>

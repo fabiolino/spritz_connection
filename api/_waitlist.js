@@ -36,7 +36,7 @@ function wrap(title, bodyHtml) {
 <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;opacity:.9">Spritz Connection</div>
 <div style="font-size:22px;font-weight:700;margin-top:4px">${esc(title)}</div></td></tr>
 <tr><td style="padding:20px 22px 22px;font-size:15px;line-height:1.55">${bodyHtml}
-<p style="margin:18px 0 0;font-size:12px;color:${MUTED}">A presto ! — Fabio, Spritz Connection</p></td></tr>
+<p style="margin:18px 0 0;font-size:12px;color:${MUTED}">Une question ? <a href="https://wa.me/33685563062" style="color:#1DA851;font-weight:700;text-decoration:none">Écris-nous sur WhatsApp</a><br>A presto ! — Fabio, Spritz Connection</p></td></tr>
 </table></td></tr></table></body></html>`;
 }
 

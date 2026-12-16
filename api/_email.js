@@ -19,6 +19,13 @@ const INK = "#062B49";
 const MUTED = "#5C6B7A";
 const CREAM = "#FFFAF0";
 
+// WhatsApp Business de Spritz Connection (contact direct)
+export const WHATSAPP_URL = "https://wa.me/33685563062";
+function whatsappLineHtml(label = "Une question ?") {
+  return `${label} <a href="${WHATSAPP_URL}" style="color:#1DA851;font-weight:700;text-decoration:none">Écris-nous sur WhatsApp</a>`;
+}
+const WHATSAPP_TEXT = `Une question ? Écris-nous sur WhatsApp : ${WHATSAPP_URL}`;
+
 function appUrl() {
   return (process.env.PUBLIC_APP_URL || "https://spritz-connection.vercel.app").replace(/\/$/, "");
 }
@@ -171,7 +178,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
     </div>
   </td></tr>
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
-    Garde cet email : il vaut billet. Le billet peut être cédé à un tiers ou reporté une seule fois, sous les conditions indiquées sur <a href="${appUrl()}/conditions" style="color:${MUTED}">notre page de conditions de réservation</a>.<br>Une question ? Réponds simplement à ce message.<br>A presto ! — Fabio, Spritz Connection
+    Garde cet email : il vaut billet. Le billet peut être cédé à un tiers ou reporté une seule fois, sous les conditions indiquées sur <a href="${appUrl()}/conditions" style="color:${MUTED}">notre page de conditions de réservation</a>.<br>${whatsappLineHtml()} ou réponds simplement à ce message.<br>A presto ! — Fabio, Spritz Connection
     ${
       recipientEmail
         ? `<br><br>Tu reçois aussi nos prochaines soirées par email. <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">Se désinscrire</a>`
@@ -204,6 +211,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
     `Ton billet : ${ticketUrl}`,
     "",
     `Installe l'app pour être au courant de tous nos événements : ${appUrl()}`,
+    WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire de nos actualités : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
     .filter(Boolean)
@@ -443,6 +451,7 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
   })}
   <tr><td style="padding:12px 22px 0;font-size:13px;line-height:1.5;color:${MUTED}">Un imprévu ? Tu peux reporter ta place depuis la page de ton billet, jusqu'à 24 h avant.</td></tr>
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
+    ${whatsappLineHtml()}<br>
     A presto ! — Fabio, Spritz Connection
     ${recipientEmail ? `<br><br>Tu reçois ce rappel car tu es inscrit·e à cet événement. <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">Se désinscrire</a>` : ""}
   </td></tr>
@@ -458,6 +467,7 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
     `Ton billet : ${ticketUrl}`,
     "",
     inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
+    WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
     .filter(Boolean)
@@ -542,6 +552,7 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
     </div>
   </td></tr>
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
+    ${whatsappLineHtml()}<br>
     A presto ! — Fabio, Spritz Connection
     ${recipientEmail ? `<br><br>Tu reçois ce message car ${fromContact ? "tu nous as laissé ton email lors de cette soirée" : "tu étais inscrit·e à cet événement"}. <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">Se désinscrire</a>` : ""}
   </td></tr>
@@ -563,6 +574,7 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
     nextEventsText(nextEvents),
     "",
     `Installe l'app pour connaître nos prochains événements : ${appUrl()}`,
+    WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
     .filter(Boolean)
@@ -571,7 +583,7 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
 }
 
 // ---------- Rappel le jour même (« C'est ce soir ») ----------
-export function buildDayOfEmail({ reg, event, recipientName, recipientEmail, firstTime = false }) {
+export function buildDayOfEmail({ reg, event, recipientName, recipientEmail, firstTime = false, refCode }) {
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
   const ticketUrl = `${appUrl()}/ticket/${reg.id}`;
   const quantity = reg.quantity || 1;
@@ -603,6 +615,7 @@ export function buildDayOfEmail({ reg, event, recipientName, recipientEmail, fir
   <tr><td align="center" style="padding:16px 22px 4px">${button(ticketUrl, "Voir mon billet")}</td></tr>
   <tr><td style="padding:12px 22px 0;font-size:13px;line-height:1.5;color:${MUTED}">Un empêchement de dernière minute ? Réponds simplement à cet email : ta place pourra profiter à quelqu'un de la liste d'attente.</td></tr>
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
+    ${whatsappLineHtml()}<br>
     A presto ! — Fabio, Spritz Connection
     ${recipientEmail ? `<br><br>Tu reçois ce rappel car tu es inscrit·e à cet événement. <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">Se désinscrire</a>` : ""}
   </td></tr>
@@ -619,6 +632,7 @@ export function buildDayOfEmail({ reg, event, recipientName, recipientEmail, fir
     `Ton billet : ${ticketUrl}`,
     "",
     inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
+    WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
     .filter(Boolean)

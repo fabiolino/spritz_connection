@@ -16,6 +16,7 @@ import { sendListCampaign, buildUpdateHtml } from "./_announce.js";
 import { sendBroadcast, listBroadcasts, broadcastAudience } from "./_broadcast.js";
 import {
   addTaken,
+  confirmExternalPayment,
   parseQuantity,
   readAttendeeNames,
   entryTotal,
@@ -345,29 +346,25 @@ export default async function handler(req, res) {
       if (!registrationId) return res.status(400).json({ error: "registrationId manquant" });
       const paid = !!value;
       if (paid) {
-        const { data: pending } = await supabaseAdmin
-          .from("registrations")
-          .select("reservation_expires_at, reservation_expired_at")
-          .eq("id", registrationId)
-          .eq("external", true)
-          .eq("paid", false)
-          .maybeSingle();
-        if (!pending) return res.status(404).json({ error: "Réservation introuvable ou déjà traitée." });
-        if (pending.reservation_expired_at || (pending.reservation_expires_at && new Date(pending.reservation_expires_at) <= new Date())) {
-          return res.status(409).json({ error: "Le délai de réservation est écoulé : les places ont été libérées." });
+        // Accepté même après l'expiration de la réservation (les places sont alors recomptées)
+        const result = await confirmExternalPayment(supabaseAdmin, registrationId);
+        if (result.error) return res.status(result.status || 400).json({ error: result.error });
+        if (result.changed) {
+          try { await sendRegistrationEmail(supabaseAdmin, registrationId); } catch (e) { console.error("Billet après paiement:", e); }
         }
+        return res.status(200).json({ ok: true, ...result });
       }
       const { data: updated, error: updError } = await supabaseAdmin
         .from("registrations")
-        .update({ paid, paid_at: paid ? new Date().toISOString() : null })
+        .update({ paid: false, paid_at: null })
         .eq("id", registrationId)
         .eq("external", true)
-        .eq("paid", !paid)
+        .eq("paid", true)
         .is("reservation_expired_at", null)
         .select("id");
       if (updError) throw updError;
       // Les places d'une réservation par lien externe sont déjà comptées à la réservation :
-      // ce bouton ne sert plus qu'à noter le paiement, sans toucher au compteur.
+      // annuler le paiement ne touche pas au compteur.
       return res.status(200).json({ ok: true, changed: !!(updated && updated[0]) });
     }
 

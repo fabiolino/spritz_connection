@@ -16,6 +16,7 @@ import InviteButtons from "../components/InviteButtons.jsx";
 import WhatsAppContact from "../components/WhatsAppContact.jsx";
 import { NotifyPrompt } from "../components/Notifications.jsx";
 import FindTicket from "../components/FindTicket.jsx";
+import ClaimExternal from "../components/ClaimExternal.jsx";
 import CommunityOnEvent from "../components/CommunityOnEvent.jsx";
 import CrewAvatar from "../components/CrewAvatar.jsx";
 import WaitlistJoin from "../components/WaitlistJoin.jsx";
@@ -830,7 +831,7 @@ export default function EventDetail() {
             <p style={{ fontSize: 11.5, color: colors.muted, textAlign: "center", margin: "8px 0 0", lineHeight: 1.4 }}>
               {event.venue_managed
                 ? <>Ta place est réservée pendant 24 h (au plus tard jusqu'au début de la soirée). Tu reçois ton code de réservation, puis tu règles{group.quantity > 1 ? " le total en une fois" : ""} via le lien SumUp du lieu, qui confirme ensuite ton paiement. Sans paiement dans ce délai, les places sont automatiquement libérées.</>
-                : <>Ta place est réservée pendant 15 minutes. Tu reçois ton code de réservation, puis tu règles{group.quantity > 1 ? " le total en une fois" : ""} via SumUp. Sans confirmation du paiement dans ce délai, les places sont automatiquement libérées.</>}
+                : <>Ta place est réservée pendant 30 minutes. Tu reçois ton code de réservation, puis tu règles{group.quantity > 1 ? " le total en une fois" : ""} via SumUp. Sans confirmation du paiement dans ce délai, les places sont automatiquement libérées.</>}
             </p>
             {reserveError && <p style={{ color: colors.red, fontSize: 12.5, marginTop: 6 }}>{reserveError}</p>}
           </div>
@@ -952,7 +953,10 @@ export default function EventDetail() {
         {registered && <NotifyPrompt style={{ marginBottom: 16 }} />}
 
         {new Date(event.event_date) > new Date(Date.now() - 24 * 3600 * 1000) && (
-          <FindTicket eventId={id} style={{ marginBottom: 18 }} />
+          <>
+            <FindTicket eventId={id} style={{ marginBottom: 10 }} />
+            <ClaimExternal eventId={id} autoOpen={searchParams.get("billet") === "1"} style={{ marginBottom: 18 }} />
+          </>
         )}
 
         <button

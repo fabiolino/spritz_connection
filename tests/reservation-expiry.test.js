@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { RESERVATION_HOLD_MINUTES, reservationExpiresAt, isReservationExpired } from "../api/_reservation-expiry.js";
 
-test("external reservation hold lasts exactly 15 minutes", () => {
+test("external reservation hold lasts exactly 30 minutes", () => {
   const now = new Date("2026-11-13T12:00:00.000Z");
-  assert.equal(RESERVATION_HOLD_MINUTES, 15);
-  assert.equal(reservationExpiresAt(now), "2026-11-13T12:15:00.000Z");
+  assert.equal(RESERVATION_HOLD_MINUTES, 30);
+  assert.equal(reservationExpiresAt(now), "2026-11-13T12:30:00.000Z");
 });
 
 test("reservation is active before its expiry and expired at the deadline", () => {

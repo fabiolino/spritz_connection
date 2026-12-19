@@ -1,0 +1,115 @@
+// Règle du 19/12/2026 : une personne inscrite depuis une autre application (Meet5…) arrive
+// chez nous avec son seul prénom, sans email. Pour recevoir son billet, elle laisse son email
+// (et son mobile) sur la fiche de la soirée. On rattache alors ces coordonnées à son inscription
+// — uniquement si une seule inscription correspond sans ambiguïté ; sinon l'équipe vérifie à la main.
+
+import { EXTERNAL_SOURCE_LABEL } from "./_external.js";
+import { sendRegistrationEmail, sendViaBrevo } from "./_email.js";
+import { notifyEmail } from "./_notify.js";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function tokens(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s'-]/g, " ")
+    .split(/[\s'-]+/)
+    .filter(Boolean);
+}
+
+// « Marie » ou « Marie D. » (nom affiché sur Meet5) correspond-il à « Marie Dupont » (saisi chez nous) ?
+export function nameMatches(importedName, typedName) {
+  const a = tokens(importedName);
+  const b = tokens(typedName);
+  if (!a.length || !b.length) return false;
+  if (a[0] !== b[0]) return false;
+  // Nom ou initiale présents des deux côtés : ils doivent concorder
+  if (a[1] && b[1] && !b[1].startsWith(a[1]) && !a[1].startsWith(b[1])) return false;
+  return true;
+}
+
+export function pickCandidate(regs, typedName) {
+  const matches = (regs || []).filter((r) => nameMatches(r.guest_name, typedName));
+  return matches.length === 1 ? { reg: matches[0] } : { count: matches.length };
+}
+
+export async function claimExternalRegistration(supabaseAdmin, body) {
+  const eventId = String(body.eventId || "").trim();
+  const name = String(body.name || "").trim().slice(0, 80);
+  const email = String(body.email || "").trim().toLowerCase().slice(0, 120);
+  const phone = String(body.phone || "").trim().slice(0, 30);
+  if (!eventId) return { status: 400, error: "Soirée introuvable." };
+  if (!name) return { status: 400, error: "Indique ton prénom et ton nom, comme sur l'application où tu t'es inscrit·e." };
+  if (!EMAIL_RE.test(email)) return { status: 400, error: "L'adresse email ne semble pas valide." };
+
+  const { data: event } = await supabaseAdmin.from("events").select("id, title, event_date").eq("id", eventId).maybeSingle();
+  if (!event) return { status: 404, error: "Soirée introuvable." };
+
+  const { data: regs, error } = await supabaseAdmin
+    .from("registrations")
+    .select("id, guest_name, guest_email, guest_phone")
+    .eq("event_id", eventId)
+    .eq("source", EXTERNAL_SOURCE_LABEL)
+    .is("reservation_expired_at", null);
+  if (error) throw error;
+  const waiting = (regs || []).filter((r) => !r.guest_email);
+  const { reg, count } = pickCandidate(waiting, name);
+
+  if (reg) {
+    const patch = { guest_email: email };
+    if (phone && !reg.guest_phone) patch.guest_phone = phone;
+    const { data: updated, error: updError } = await supabaseAdmin
+      .from("registrations")
+      .update(patch)
+      .eq("id", reg.id)
+      .or("guest_email.is.null,guest_email.eq.")
+      .select("id");
+    if (updError) throw updError;
+    if (updated && updated[0]) {
+      const sent = await sendRegistrationEmail(supabaseAdmin, reg.id);
+      return {
+        status: 200,
+        matched: true,
+        message: sent
+          ? "C'est fait ! Ton billet vient de partir à cette adresse. Pense à regarder dans tes spams."
+          : "C'est noté ! Ton billet va t'être envoyé à cette adresse."
+      };
+    }
+  }
+
+  // Aucune inscription trouvée, ou plusieurs possibles : l'équipe vérifie à la main
+  try {
+    await sendViaBrevo({
+      to: notifyEmail(),
+      subject: `À vérifier : billet demandé pour « ${event.title} »`,
+      text: [
+        "Une personne inscrite via une autre application demande son billet, mais son inscription n'a pas pu être retrouvée automatiquement.",
+        "",
+        `Soirée : ${event.title}`,
+        `Nom saisi : ${name}`,
+        `Email : ${email}`,
+        `Mobile : ${phone || "—"}`,
+        `Inscriptions possibles : ${count || 0}`,
+        "",
+        "À faire : retrouver la personne dans l'admin, puis « Corriger l'email » sur son inscription pour lui envoyer son billet."
+      ].join("\n"),
+      html: `<p>Une personne inscrite via une autre application demande son billet, mais son inscription n'a pas pu être retrouvée automatiquement (${count || 0} inscription(s) possible(s)).</p>
+<ul><li>Soirée : ${escapeHtml(event.title)}</li><li>Nom saisi : ${escapeHtml(name)}</li><li>Email : ${escapeHtml(email)}</li><li>Mobile : ${escapeHtml(phone || "—")}</li></ul>
+<p>À faire : retrouver la personne dans l'admin, puis « Corriger l'email » sur son inscription pour lui envoyer son billet.</p>`,
+      tag: "verification-inscription"
+    });
+  } catch (e) {
+    console.error("Alerte équipe (billet à vérifier):", e);
+  }
+  return {
+    status: 200,
+    matched: false,
+    message: "Merci ! On n'a pas retrouvé ton inscription automatiquement : l'équipe vérifie et t'envoie ton billet à cette adresse."
+  };
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}

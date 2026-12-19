@@ -7,6 +7,7 @@ import { notifyWaitlist } from "./_waitlist.js";
 import { notifyNewPublicEvent } from "./_push.js";
 import { createClient } from "@supabase/supabase-js";
 import { geocodeAddress } from "./_geocode.js";
+import { confirmExternalPayment } from "./_registration.js";
 
 const supabaseAdmin = createClient(
   process.env.VITE_SUPABASE_URL,
@@ -234,15 +235,18 @@ async function handleVenue(req, res) {
       .eq("ticket_code", code)
       .maybeSingle();
     if (!reg || !reg.external) return res.status(404).json({ error: "Réservation introuvable" });
-    if (reg.reservation_expired_at || (paid && reg.reservation_expires_at && new Date(reg.reservation_expires_at) <= new Date() && !reg.paid)) {
-      return res.status(409).json({ error: "Le délai de réservation est écoulé : les places ont été libérées." });
-    }
     if (reg.paid === paid) return res.status(200).json({ ok: true, changed: false });
+    if (paid) {
+      // Accepté même après l'expiration de la réservation (les places sont alors recomptées)
+      const result = await confirmExternalPayment(supabaseAdmin, reg.id);
+      if (result.error) return res.status(result.status || 400).json({ error: result.error });
+      return res.status(200).json({ ok: true, ...result });
+    }
     const { error } = await supabaseAdmin
       .from("registrations")
-      .update({ paid, paid_at: paid ? new Date().toISOString() : null })
+      .update({ paid: false, paid_at: null })
       .eq("id", reg.id)
-      .eq("paid", !paid)
+      .eq("paid", true)
       .is("reservation_expired_at", null);
     if (error) throw error;
     return res.status(200).json({ ok: true, changed: true });

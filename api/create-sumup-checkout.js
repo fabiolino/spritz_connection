@@ -32,6 +32,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
 import { reservationExpiresAt, isReservationExpired } from "./_reservation-expiry.js";
+import { claimExternalRegistration } from "./_claim-external.js";
 import {
   MAX_GROUP,
   parseQuantity,
@@ -68,7 +69,7 @@ const MEMBERSHIP_PRICE = 25; // doit rester aligné avec Join.jsx et Register.js
 
 // Soirée gérée par un lieu partenaire (formule « l'app seule ») : c'est le lieu qui confirme
 // lui-même les paiements reçus sur son SumUp, depuis son espace. Il ne peut pas le faire en
-// 15 minutes : la place reste donc réservée 24 h, et jamais au-delà du début de la soirée.
+// 30 minutes : la place reste donc réservée 24 h, et jamais au-delà du début de la soirée.
 const VENUE_HOLD_HOURS = 24;
 function venueHoldExpiresAt(event, now = Date.now()) {
   if (!event?.venue_managed) return null;
@@ -606,6 +607,11 @@ export default async function handler(req, res) {
     if (action === "my-tickets") return await handleMyTickets(req, res);
     if (action === "external-reservation") return await handleExternalReservation(req, res);
     if (action === "resend-tickets") return await handleResendTickets(req, res);
+    if (action === "claim-external") {
+      const result = await claimExternalRegistration(supabaseAdmin, req.body || {});
+      if (result.error) return res.status(result.status || 400).json({ error: result.error });
+      return res.status(200).json({ ok: true, matched: result.matched, message: result.message });
+    }
     return await handleCheckout(req, res);
   } catch (err) {
     console.error("Erreur serveur:", err);

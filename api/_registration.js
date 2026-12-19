@@ -261,3 +261,35 @@ export async function resolveReferrer(supabaseAdmin, refCode, userId) {
   if (!data || (userId && data.id === userId)) return null;
   return data.id;
 }
+
+// Paiement d'une réservation par lien externe confirmé à la main (admin ou lieu).
+// Règle du 19/12/2026 : un paiement arrivé après l'expiration est toujours accepté, même si la
+// soirée est complète (remboursement seulement si on ne peut vraiment pas accueillir la personne).
+// Si la réservation avait expiré, ses places avaient été libérées : on les compte de nouveau.
+export async function confirmExternalPayment(supabaseAdmin, registrationId) {
+  const { data: reg, error: readError } = await supabaseAdmin
+    .from("registrations")
+    .select("id, event_id, quantity, paid, external, reservation_expired_at")
+    .eq("id", registrationId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!reg || !reg.external) return { error: "Réservation introuvable", status: 404 };
+  if (reg.paid) return { changed: false };
+  const wasExpired = !!reg.reservation_expired_at;
+  let query = supabaseAdmin
+    .from("registrations")
+    .update({ paid: true, paid_at: new Date().toISOString(), reservation_expired_at: null })
+    .eq("id", reg.id)
+    .eq("paid", false);
+  query = wasExpired ? query.not("reservation_expired_at", "is", null) : query.is("reservation_expired_at", null);
+  const { data: updated, error } = await query.select("id");
+  if (error) throw error;
+  if (!updated || !updated[0]) return { changed: false };
+  let full = false;
+  if (wasExpired && reg.event_id) {
+    await addTaken(supabaseAdmin, reg.event_id, reg.quantity || 1);
+    const { data: ev } = await supabaseAdmin.from("events").select("seats, taken").eq("id", reg.event_id).maybeSingle();
+    full = !!(ev && ev.seats > 0 && (ev.taken || 0) > ev.seats);
+  }
+  return { changed: true, revived: wasExpired, overbooked: full };
+}

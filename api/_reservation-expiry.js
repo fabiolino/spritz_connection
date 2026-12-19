@@ -1,4 +1,4 @@
-export const RESERVATION_HOLD_MINUTES = 15;
+export const RESERVATION_HOLD_MINUTES = 30;
 
 export function reservationExpiresAt(now = new Date()) {
   return new Date(now.getTime() + RESERVATION_HOLD_MINUTES * 60 * 1000).toISOString();

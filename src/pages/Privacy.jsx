@@ -34,7 +34,7 @@ const SECTIONS = [
     id: "usages",
     title: "3. À quoi elles servent",
     list: [
-      "Gérer ton compte, tes réservations, tes billets et l'entrée aux soirées.",
+      "Gérer ton compte, tes réservations, tes billets et l'entrée aux soirées. Quand tu t'inscris à une soirée avec ton email, un compte Spritz Connection est créé automatiquement avec cette adresse, pour te faire connaître toute la programmation de nos soirées tout au long de l'année et retrouver tes billets. Tu peux te désinscrire de nos informations en un clic et supprimer ce compte à tout moment.",
       "T'envoyer les emails liés à tes réservations : confirmation, rappels, changement, liste d'attente, remerciement.",
       "Si tu t'es inscrit·e à la newsletter : t'informer des nouvelles soirées et des nouveautés de l'app (désinscription en un clic dans chaque email).",
       "Si tu nous as laissé ton email via le QR code des tables ou la page des photos d'une soirée : t'envoyer les photos, le message de remerciement et les invitations aux prochaines soirées (désinscription en un clic dans chaque email).",
@@ -75,7 +75,7 @@ const SECTIONS = [
     id: "suppression",
     title: "7. Supprimer ton compte",
     body: [
-      `Pour supprimer ton compte Spritz Connection et les données associées, envoie un email à ${CONTACT} depuis l'adresse de ton compte, avec pour objet « Suppression de mon compte ». La suppression est faite sous 7 jours : compte, profil, photo, messages et abonnements aux notifications sont effacés. Seules les données de paiement que la loi nous oblige à garder sont conservées, puis supprimées à la fin de cette durée.`
+      `Pour supprimer ton compte Spritz Connection et les données associées, touche « Supprimer mon compte » en bas de la page « Mon compte » : la suppression est immédiate. Tu peux aussi envoyer un email à ${CONTACT} depuis l'adresse de ton compte, avec pour objet « Suppression de mon compte » : la suppression est alors faite sous 7 jours : compte, profil, photo, messages et abonnements aux notifications sont effacés. Seules les données de paiement que la loi nous oblige à garder sont conservées, puis supprimées à la fin de cette durée.`
     ]
   },
   {

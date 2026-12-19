@@ -9,6 +9,7 @@
 // Sans BREVO_API_KEY, rien n'est envoyé et l'inscription fonctionne normalement.
 // Un email ne bloque jamais une inscription : toute erreur est seulement journalisée.
 
+import { isFreshAutoAccount } from "./_account.js";
 import { addToSpritzList, unsubscribeUrl } from "./_brevo.js";
 import { notifyRegistration } from "./_notify.js";
 import { googleCalendarUrl, icsUrl } from "./_calendar.js";
@@ -86,7 +87,7 @@ function firstTimeHtml() {
 }
 
 // Contenu de l'email pour une inscription
-export function buildTicketEmail({ reg, event, options, recipientName, hasAccount, recipientEmail, payerName, venueName, firstTime = false }) {
+export function buildTicketEmail({ reg, event, options, recipientName, hasAccount, recipientEmail, payerName, venueName, firstTime = false, newAccount = false }) {
   const quantity = reg.quantity || 1;
   const ticketUrl = `${appUrl()}/ticket/${reg.id}`;
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
@@ -170,6 +171,12 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
         Installe l'app Spritz Connection pour être au courant de tous nos événements, retrouver tes billets et recevoir les infos de dernière minute.
         ${hasAccount ? "" : " Crée ton compte en 10 secondes (juste ton email) pour recevoir les notifications."}
       </div>
+      ${newAccount ? `<div style="font-size:14px;line-height:1.55;color:${INK};margin-top:10px">
+        🎟️ <strong>Ton compte Spritz Connection est prêt</strong>, avec cette adresse email : il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tes billets. Pour t'y connecter, il suffit de ton email : tu reçois un code à 6 chiffres, sans mot de passe.
+      </div>
+      <div style="font-size:12.5px;line-height:1.5;color:${MUTED};margin-top:6px">
+        Tu ne souhaites plus recevoir nos informations ? Tu peux te désinscrire en un clic, et supprimer ton compte à tout moment depuis « Mon compte » dans l'app, ou en répondant simplement à ce message.
+      </div>` : ""}
       <div style="font-size:13px;line-height:1.5;color:${MUTED};margin-top:8px">
         <strong>iPhone :</strong> ouvre le lien dans Safari, touche « Partager » puis « Sur l'écran d'accueil ».<br>
         <strong>Android :</strong> ouvre le lien dans Chrome, puis « Installer l'application ».
@@ -211,6 +218,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
     `Ton billet : ${ticketUrl}`,
     "",
     `Installe l'app pour être au courant de tous nos événements : ${appUrl()}`,
+    newAccount ? "Ton compte Spritz Connection est prêt, avec cette adresse email : il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tes billets. Connexion avec ton email (code à 6 chiffres, sans mot de passe). Tu peux te désinscrire ou supprimer ton compte à tout moment depuis « Mon compte », ou en répondant à ce message." : "",
     WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire de nos actualités : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
@@ -349,7 +357,8 @@ export async function sendRegistrationEmail(supabaseAdmin, registrationId, { for
       const { data: firsts } = await supabaseAdmin.rpc("sc_first_timers", { p_event: event.id });
       firstTime = (firsts || []).some((f) => f.registration_id === reg.id);
     } catch {}
-    const content = buildTicketEmail({ reg, event, options, recipientName: name, hasAccount: !!reg.user_id, recipientEmail: to, payerName: name, venueName, firstTime });
+    const newAccount = await isFreshAutoAccount(supabaseAdmin, reg.user_id);
+    const content = buildTicketEmail({ reg, event, options, recipientName: name, hasAccount: !!reg.user_id, recipientEmail: to, payerName: name, venueName, firstTime, newAccount });
     const result = await sendViaBrevo({ to, toName: name, ...content, unsubscribe: unsubscribeUrl(to) });
     if (!result.ok) {
       console.error("Email billet non envoyé:", result.error || result.skipped);

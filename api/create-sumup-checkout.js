@@ -33,6 +33,7 @@ import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
 import { reservationExpiresAt, isReservationExpired } from "./_reservation-expiry.js";
 import { claimExternalRegistration } from "./_claim-external.js";
+import { deleteAccount } from "./_account.js";
 import {
   MAX_GROUP,
   parseQuantity,
@@ -607,6 +608,17 @@ export default async function handler(req, res) {
     if (action === "my-tickets") return await handleMyTickets(req, res);
     if (action === "external-reservation") return await handleExternalReservation(req, res);
     if (action === "resend-tickets") return await handleResendTickets(req, res);
+    if (action === "delete-account") {
+      const user = await getUserFromRequest(req);
+      if (!user) return res.status(401).json({ error: "Connecte-toi pour supprimer ton compte." });
+      try {
+        await deleteAccount(supabaseAdmin, user);
+        return res.status(200).json({ ok: true });
+      } catch (e) {
+        console.error("Suppression de compte:", e);
+        return res.status(500).json({ error: "Suppression impossible pour le moment. Écris-nous et on s'en occupe." });
+      }
+    }
     if (action === "claim-external") {
       const result = await claimExternalRegistration(supabaseAdmin, req.body || {});
       if (result.error) return res.status(result.status || 400).json({ error: result.error });

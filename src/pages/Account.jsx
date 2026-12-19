@@ -82,6 +82,8 @@ export default function Account() {
   const { user, profile, signOut, refreshProfile } = useAuth();
   const { categories } = useCategories();
 
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [name, setName] = useState(profile?.name || "");
   const [age, setAge] = useState(profile?.age || "");
   const [gender, setGender] = useState(profile?.gender || "");
@@ -130,6 +132,30 @@ export default function Account() {
   async function handleLogout() {
     await signOut();
     navigate("/");
+  }
+
+  // Suppression du compte à la demande de la personne (désinscrit aussi des emails)
+  async function handleDeleteAccount() {
+    if (!window.confirm("Supprimer définitivement ton compte Spritz Connection ? Tu ne recevras plus nos informations. Tes billets pour les soirées à venir restent valables.")) return;
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      const res = await fetch("/api/create-sumup-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ action: "delete-account" })
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || "Suppression impossible pour le moment.");
+      await signOut();
+      window.alert("Ton compte a bien été supprimé. A presto !");
+      navigate("/");
+    } catch (e) {
+      setDeleteError(e.message || "Suppression impossible pour le moment.");
+      setDeleting(false);
+    }
   }
 
   return (
@@ -406,6 +432,16 @@ export default function Account() {
       >
         <LogOut size={15} /> Se déconnecter
       </button>
+      <div style={{ textAlign: "center", marginTop: 18 }}>
+        <button
+          onClick={handleDeleteAccount}
+          disabled={deleting}
+          style={{ background: "none", border: "none", padding: 0, color: colors.red, fontSize: 12.5, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}
+        >
+          {deleting ? "Suppression…" : "Supprimer mon compte"}
+        </button>
+        {deleteError && <p style={{ fontSize: 12, color: colors.red, margin: "6px 0 0" }}>{deleteError}</p>}
+      </div>
     </div>
   );
 }

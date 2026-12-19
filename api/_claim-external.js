@@ -6,6 +6,7 @@
 import { EXTERNAL_SOURCE_LABEL } from "./_external.js";
 import { sendRegistrationEmail, sendViaBrevo } from "./_email.js";
 import { notifyEmail } from "./_notify.js";
+import { ensureAccount } from "./_account.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -60,6 +61,8 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
   if (reg) {
     const patch = { guest_email: email };
     if (phone && !reg.guest_phone) patch.guest_phone = phone;
+    const userId = await ensureAccount(supabaseAdmin, { email, name });
+    if (userId) patch.user_id = userId;
     const { data: updated, error: updError } = await supabaseAdmin
       .from("registrations")
       .update(patch)

@@ -220,7 +220,7 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
             style={inputStyle}
           />
           <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 0", lineHeight: 1.4 }}>
-            On t'y envoie ton billet, puis nos prochaines soirées — désinscription en un clic.
+            On t'y envoie ton billet, et un compte Spritz Connection est créé avec cet email pour te faire connaître toute la programmation de nos soirées tout au long de l'année. Désinscription en un clic, suppression du compte à tout moment.
           </p>
           <input
             type="tel"
@@ -234,7 +234,7 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
             Ton mobile est transmis au lieu de la soirée, uniquement pour te joindre si besoin le jour J.
           </p>
           <p style={{ fontSize: 11.5, color: colors.muted, margin: 0, lineHeight: 1.45 }}>
-            Pas besoin de compte ni de télécharger l'app.
+            Pas besoin de créer un compte toi-même ni de télécharger l'app.
             {onLogin && (
               <>
                 {" "}Déjà inscrit·e sur Spritz Connection ?{" "}

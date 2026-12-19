@@ -1,3 +1,4 @@
+import { ensureAccount } from "./_account.js";
 // Utilitaires partagés pour les inscriptions (pas une fonction serverless : le "_" l'exclut).
 // Utilisés par create-sumup-checkout.js (paiement intégré + lien externe) et register-free.js.
 //
@@ -187,6 +188,11 @@ export function seatsError(event, quantity) {
 
 // Crée l'inscription avec un code de billet unique (réessaie en cas de doublon de code)
 export async function insertRegistration(supabaseAdmin, row) {
+  // Toute personne qui s'inscrit avec un email a un compte (créé automatiquement si besoin)
+  if (!row.user_id && row.guest_email) {
+    const userId = await ensureAccount(supabaseAdmin, { email: row.guest_email, name: row.guest_name });
+    if (userId) row = { ...row, user_id: userId };
+  }
   for (let attempt = 0; attempt < 5; attempt++) {
     const { data, error } = await supabaseAdmin
       .from("registrations")

@@ -31,7 +31,7 @@ export default function Login() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => String(searchParams.get("email") || "").trim().slice(0, 120));
   const [code, setCode] = useState("");
   const [step, setStep] = useState("email"); // "email" | "code"
   const [loading, setLoading] = useState(false);

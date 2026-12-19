@@ -648,3 +648,38 @@ export function buildDayOfEmail({ reg, event, recipientName, recipientEmail, fir
     .join("\n");
   return { subject, html, text };
 }
+
+// Invitation à activer son compte (inscrit·es sans compte avant le 19/12/2026).
+// Le compte n'est créé que si la personne clique et se connecte.
+export function buildAccountInviteEmail({ recipientName, recipientEmail }) {
+  const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
+  const prettyFirst = firstName ? firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase() : "";
+  const activateUrl = `${appUrl()}/login?email=${encodeURIComponent(recipientEmail)}&next=${encodeURIComponent("/my-tickets")}`;
+  const subject = "Ton compte Spritz Connection est prêt 🍹";
+  const html = `<!DOCTYPE html>
+<html lang="fr"><body style="margin:0;padding:0;background:${CREAM};font-family:Helvetica,Arial,sans-serif;color:${INK}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM};padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden">
+  <tr><td style="padding:24px 22px 6px;font-size:16px;line-height:1.6">
+    <p style="margin:0 0 12px">Ciao${prettyFirst ? " " + esc(prettyFirst) : ""} !</p>
+    <p style="margin:0 0 12px">Tu es venu·e à nos soirées, merci ! Ton compte Spritz Connection est prêt, avec cette adresse email. Il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tous tes billets au même endroit.</p>
+    <p style="margin:0 0 12px">Il ne sera activé qu'avec ton accord : un clic suffit, sans mot de passe (tu reçois un code à 6 chiffres).</p>
+  </td></tr>
+  <tr><td align="center" style="padding:6px 22px 14px">${button(activateUrl, "Activer mon compte")}</td></tr>
+  <tr><td style="padding:6px 22px 22px;font-size:13px;line-height:1.55;color:${MUTED}">
+    Si tu ne souhaites pas de compte, ne fais rien : il ne sera pas créé. Et si tu ne veux plus recevoir nos informations, tu peux <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">te désinscrire en un clic</a>.<br><br>
+    A presto ! — Fabio, Spritz Connection
+  </td></tr>
+</table></td></tr></table>
+</body></html>`;
+  const text = [
+    `Ciao${prettyFirst ? " " + prettyFirst : ""} !`,
+    "Tu es venu·e à nos soirées, merci ! Ton compte Spritz Connection est prêt, avec cette adresse email. Il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tous tes billets au même endroit.",
+    "Il ne sera activé qu'avec ton accord : un clic suffit, sans mot de passe (tu reçois un code à 6 chiffres).",
+    `Activer mon compte : ${activateUrl}`,
+    "Si tu ne souhaites pas de compte, ne fais rien : il ne sera pas créé.",
+    `Se désinscrire de nos informations : ${unsubscribeUrl(recipientEmail)}`,
+    "A presto ! — Fabio, Spritz Connection"
+  ].join("\n\n");
+  return { subject, html, text };
+}

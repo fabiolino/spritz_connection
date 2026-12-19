@@ -21,7 +21,7 @@
 //   ?only=thanks|reminder : un seul des deux envois
 
 import { createClient } from "@supabase/supabase-js";
-import { buildThanksEmail, buildReminderEmail, buildDayOfEmail, sendViaBrevo } from "./_email.js";
+import { buildThanksEmail, buildReminderEmail, buildDayOfEmail, buildAccountInviteEmail, sendViaBrevo } from "./_email.js";
 import { notifyWaitlist } from "./_waitlist.js";
 import { addToSpritzList, unsubscribeUrl } from "./_brevo.js";
 
@@ -53,6 +53,13 @@ export default async function handler(req, res) {
     const blocked = new Set((optouts || []).map((o) => o.email));
     const now = Date.now();
     const out = { dry };
+
+    // Envoi ponctuel (19/12/2026) : inviter les inscrit·es sans compte des 3 derniers mois à
+    // activer leur compte. Une seule fois par adresse (table account_invites).
+    if (only === "account-invite") {
+      out.accountInvite = await sendAccountInvites({ dry, blocked });
+      return res.status(200).json(out);
+    }
 
     // Remerciement « à chaud » : le soir même, environ 3 h 30 après le début de la soirée
     // (Aperitivo 19 h → ~22 h 30). Jamais entre minuit et 9 h (heure de Paris) : ce qui
@@ -284,4 +291,42 @@ async function markDone(column, ids, contactIds = []) {
   const at = new Date().toISOString();
   if (ids.length) await supabaseAdmin.from("registrations").update({ [column]: at }).in("id", ids);
   if (contactIds?.length && column === "thanks_sent_at") await supabaseAdmin.from("event_contacts").update({ thanks_sent_at: at }).in("id", contactIds);
+}
+
+async function sendAccountInvites({ dry, blocked }) {
+  const since = new Date(Date.now() - 90 * 24 * HOUR).toISOString();
+  const { data: regs, error } = await supabaseAdmin
+    .from("registrations")
+    .select("guest_email, guest_name, created_at")
+    .is("user_id", null)
+    .not("guest_email", "is", null)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  const people = new Map();
+  for (const r of regs || []) {
+    const email = String(r.guest_email || "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || blocked.has(email) || people.has(email)) continue;
+    people.set(email, r.guest_name || "");
+  }
+  const emails = [...people.keys()];
+  const { data: profiles } = await supabaseAdmin.from("profiles").select("email").not("email", "is", null);
+  const hasAccount = new Set((profiles || []).map((p) => String(p.email).toLowerCase()));
+  const { data: done } = await supabaseAdmin.from("account_invites").select("email");
+  const already = new Set((done || []).map((d) => d.email));
+  const todo = emails.filter((e) => !hasAccount.has(e) && !already.has(e)).slice(0, MAX_PER_RUN);
+  if (dry) return { wouldSend: todo.length };
+  let sent = 0;
+  const failed = [];
+  for (const email of todo) {
+    const content = buildAccountInviteEmail({ recipientName: people.get(email), recipientEmail: email });
+    const result = await sendViaBrevo({ to: email, toName: people.get(email) || undefined, ...content, unsubscribe: unsubscribeUrl(email), tag: "invitation-compte" });
+    if (result?.ok) {
+      sent++;
+      await supabaseAdmin.from("account_invites").insert({ email });
+    } else {
+      failed.push(email);
+    }
+  }
+  return { sent, failed: failed.length };
 }

@@ -407,7 +407,7 @@ export default function Ticket() {
               </div>
               {ticket.giftAmount > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0 0", color: colors.muted }}>
-                  <span>dont carte cadeau</span>
+                  <span>réglé par bon cadeau</span>
                   <span>{formatEuro(ticket.giftAmount)}</span>
                 </div>
               )}

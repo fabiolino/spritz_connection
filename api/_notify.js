@@ -89,7 +89,7 @@ export function paymentOf(reg) {
 // Part réglée par carte cadeau : encaissée par Spritz Connection, à reverser au lieu
 export function giftNote(reg) {
   const gift = Number(reg.gift_amount) || 0;
-  return gift > 0 && reg.paid ? `dont ${euro(gift)} par carte cadeau, encaissés par Spritz Connection` : "";
+  return gift > 0 && reg.paid ? `dont ${euro(gift)} par bon cadeau, encaissés par Spritz Connection` : "";
 }
 
 const TH = `style="text-align:left;padding:6px 8px;border-bottom:2px solid ${INK};font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:${MUTED}"`;

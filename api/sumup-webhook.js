@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     if (!known) {
       // Achat d'une carte cadeau ?
       const { data: card, error: cardError } = await supabaseAdmin.from("gift_cards").select("*").eq("sumup_checkout_id", checkoutId).maybeSingle();
-      if (cardError) return retryLater(res, "lecture carte cadeau", cardError.message);
+      if (cardError) return retryLater(res, "lecture bon cadeau", cardError.message);
       if (card) {
         const result = await settleGiftCard(supabaseAdmin, card);
         if (result.retry) return retryLater(res, result.retry, card.id);

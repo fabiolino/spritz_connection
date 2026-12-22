@@ -62,9 +62,9 @@ export default function GiftBuy() {
         <button type="button" aria-label="Retour" onClick={() => navigate("/")} style={{ background: "none", border: "none", color: colors.ink, cursor: "pointer" }}>
           <ChevronLeft size={22} />
         </button>
-        <h1 style={{ fontFamily: fonts.display, fontSize: 24, margin: 0, color: colors.navy }}>{GIFT_NAME}</h1>
+        <h1 style={{ fontFamily: fonts.display, fontSize: 24, margin: 0, color: colors.navy }}>{GIFT_NAME}<span style={{ display: "block", fontFamily: fonts.body, fontSize: 13.5, fontWeight: 600, color: colors.muted, marginTop: 2 }}>Bon cadeau</span></h1>
       </div>
-      <img src={GIFT_DESIGNS.find((d) => d.id === design).src} alt={`${GIFT_NAME}, une soirée à offrir`} style={{ display: "block", width: "100%", borderRadius: 18 }} />
+      <img src={GIFT_DESIGNS.find((d) => d.id === design).src} alt={`${GIFT_NAME}, bon cadeau`} style={{ display: "block", width: "100%", borderRadius: 18 }} />
       <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
         {GIFT_DESIGNS.map((d) => (
           <button key={d.id} type="button" aria-pressed={design === d.id} onClick={() => setDesign(d.id)} style={{ ...choice(design === d.id), flex: 1, padding: 10, fontSize: 13.5, fontWeight: 700 }}>
@@ -117,7 +117,7 @@ export default function GiftBuy() {
       </ul>
       <label style={{ display: "flex", gap: 10, fontSize: 13.5, lineHeight: 1.45, marginBottom: 14 }}>
         <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0, accentColor: colors.orange }} />
-        <span>J'accepte les <Link to="/conditions#cadeau" target="_blank" style={{ color: colors.orangeDark }}>conditions des cartes cadeaux</Link>.</span>
+        <span>J'accepte les <Link to="/conditions#cadeau" target="_blank" style={{ color: colors.orangeDark }}>conditions des bons cadeaux</Link>.</span>
       </label>
       {error && <p role="alert" style={{ color: colors.red, fontSize: 13.5 }}>{error}</p>}
       <button type="submit" disabled={busy} style={{ width: "100%", background: colors.orange, color: "#fff", border: "none", borderRadius: 14, padding: 15, fontWeight: 700, fontSize: 16, cursor: "pointer" }}>

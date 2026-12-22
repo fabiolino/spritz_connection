@@ -51,10 +51,10 @@ export function expiryFrom(date = new Date()) {
 
 // Pourquoi une carte ne peut pas être utilisée (null si elle est valable)
 export function giftProblem(card, now = Date.now()) {
-  if (!card || !card.paid) return "Ce code de carte cadeau n'est pas reconnu.";
-  if (card.cancelled_at) return "Cette carte cadeau a été annulée.";
-  if (card.used_at) return "Cette carte cadeau a déjà été utilisée : elle est valable pour une seule soirée.";
-  if (card.expires_at && new Date(card.expires_at).getTime() <= now) return "Cette carte cadeau a expiré.";
+  if (!card || !card.paid) return "Ce code de bon cadeau n'est pas reconnu.";
+  if (card.cancelled_at) return "Ce bon cadeau a été annulé.";
+  if (card.used_at) return "Ce bon cadeau a déjà été utilisé : il est valable pour une seule soirée.";
+  if (card.expires_at && new Date(card.expires_at).getTime() <= now) return "Ce bon cadeau a expiré.";
   return null;
 }
 
@@ -75,9 +75,9 @@ export async function buyGiftCard(db, body) {
   const buyerEmail = String(body.buyerEmail || "").trim().toLowerCase().slice(0, 120);
   if (!buyerName) return { status: 400, error: "Indique ton prénom et ton nom." };
   if (!EMAIL.test(buyerEmail)) return { status: 400, error: "L'adresse email ne semble pas valide." };
-  if (body.accepted !== true) return { status: 400, error: "Accepte les conditions des cartes cadeaux pour continuer." };
+  if (body.accepted !== true) return { status: 400, error: "Accepte les conditions des bons cadeaux pour continuer." };
   const creds = sumupCredentials(null);
-  if (!creds) return { status: 503, error: "La vente de cartes cadeaux n'est pas encore disponible." };
+  if (!creds) return { status: 503, error: "La vente de bons cadeaux n'est pas encore disponible." };
 
   const row = {
     ...product,
@@ -93,7 +93,7 @@ export async function buyGiftCard(db, body) {
     if (!error) card = data;
     else if (error.code !== "23505") throw error;
   }
-  if (!card) throw new Error("Code de carte cadeau impossible à générer");
+  if (!card) throw new Error("Code de bon cadeau impossible à générer");
 
   const response = await fetch("https://api.sumup.com/v0.1/checkouts", {
     method: "POST",
@@ -103,7 +103,7 @@ export async function buyGiftCard(db, body) {
       amount: Number(card.value),
       currency: "EUR",
       merchant_code: creds.merchantCode,
-      description: `Spritz Connection — carte cadeau ${card.label}`,
+      description: `Spritz Connection — bon cadeau ${card.label}`,
       redirect_url: `${appUrl()}/cadeau/${card.id}`,
       return_url: `${appUrl()}/api/sumup-webhook`,
       hosted_checkout: { enabled: true }
@@ -111,7 +111,7 @@ export async function buyGiftCard(db, body) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.hosted_checkout_url) {
-    console.error("Erreur SumUp (carte cadeau):", data);
+    console.error("Erreur SumUp (bon cadeau):", data);
     await db.from("gift_cards").delete().eq("id", card.id).eq("paid", false);
     return { status: 502, error: "Le paiement n'a pas pu démarrer. Réessaie dans un instant." };
   }
@@ -144,7 +144,7 @@ export async function settleGiftCard(db, card) {
       .eq("paid", false);
     if (error) return { retry: error.message };
   }
-  if (!(await sendGiftEmail(db, card.id))) return { retry: "email carte cadeau non envoyé", paid: true };
+  if (!(await sendGiftEmail(db, card.id))) return { retry: "email bon cadeau non envoyé", paid: true };
   return { ok: true, paid: true };
 }
 
@@ -158,30 +158,30 @@ export function buildGiftEmail(card) {
   const subject = `${GIFT_NAME} : ta soirée Spritz Connection à offrir (${euro(card.value)})`;
   const html = `<!DOCTYPE html><html lang="fr"><body style="margin:0;padding:24px 12px;background:#FFFAF0;font-family:Helvetica,Arial,sans-serif;color:#062B49">
 <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden">
-<img src="${esc(img)}" width="520" alt="Carte cadeau Spritz Connection" style="display:block;width:100%;height:auto;border:0">
+<img src="${esc(img)}" width="520" alt="Bon cadeau Spritz Connection" style="display:block;width:100%;height:auto;border:0">
 <div style="padding:20px 22px;font-size:15px;line-height:1.55">
 <p style="margin:0 0 12px">Ciao ${esc(first)} ! 🎁</p>
-<p style="margin:0 0 14px">Ton paiement de <strong>${euro(card.value)}</strong> est confirmé. Voici ${GIFT_NAME}, la carte cadeau${card.recipient_name ? ` pour <strong>${esc(card.recipient_name)}</strong>` : ""} :</p>
+<p style="margin:0 0 14px">Ton paiement de <strong>${euro(card.value)}</strong> est confirmé. Voici ${GIFT_NAME}, le bon cadeau${card.recipient_name ? ` pour <strong>${esc(card.recipient_name)}</strong>` : ""} :</p>
 <div style="border:2px dashed #EADFC4;border-radius:14px;padding:16px;text-align:center;margin-bottom:16px">
 <div style="font-weight:700">${esc(card.label)}</div>
 <div style="font-family:Menlo,Consolas,monospace;font-size:21px;font-weight:700;letter-spacing:2px;margin:8px 0">${esc(card.code)}</div>
 <div style="font-size:13px;color:#5C6B7A">Valeur ${euro(card.value)} · valable jusqu'au ${esc(day(card.expires_at))}</div></div>
 <div style="text-align:center">${btn(url, "Voir le cadeau", true)}<br>${btn(share, "L'envoyer par WhatsApp", false)}</div>
 <p style="margin:12px 0 6px"><strong>Comment l'utiliser ?</strong> Il suffit de choisir une soirée payante dans l'app, puis de saisir le code au moment de l'inscription. Selon les places disponibles.</p>
-<p style="margin:0 0 6px;font-size:13px;color:#5C6B7A">La carte vaut pour une seule soirée. Si la soirée coûte plus cher, la différence se règle en ligne ; si elle coûte moins, le reste n'est ni rendu ni reporté.</p>
-<p style="margin:0;font-size:13px;color:#5C6B7A">Tu peux changer d'avis pendant 14 jours tant que la carte n'a pas été utilisée : réponds simplement à ce message. <a href="${appUrl()}/conditions#cadeau" style="color:#5C6B7A">Conditions des cartes cadeaux</a></p>
+<p style="margin:0 0 6px;font-size:13px;color:#5C6B7A">Le bon vaut pour une seule soirée. Si la soirée coûte plus cher, la différence se règle en ligne ; si elle coûte moins, le reste n'est ni rendu ni reporté.</p>
+<p style="margin:0;font-size:13px;color:#5C6B7A">Tu peux changer d'avis pendant 14 jours tant que le bon n'a pas été utilisé : réponds simplement à ce message. <a href="${appUrl()}/conditions#cadeau" style="color:#5C6B7A">Conditions des bons cadeaux</a></p>
 <p style="margin:14px 0 0">A presto ! — Spritz Connection</p>
 <p style="margin:10px 0 0;font-size:12px;color:#5C6B7A">Vendu par Fabio Casilli, entrepreneur individuel, SIRET 877 504 050 00015, 41 rue de la Procession, 75015 Paris. Payé le ${esc(day(card.paid_at))}.</p>
 </div></div></body></html>`;
   const text = [
     `Ciao ${first} !`,
     `Ton paiement de ${euro(card.value)} est confirmé.`,
-    `Carte cadeau : ${card.label}`,
+    `Bon cadeau : ${card.label}`,
     `Code : ${card.code}`,
     `Valable jusqu'au ${day(card.expires_at)}, pour une seule soirée.`,
-    `Voir et partager la carte : ${url}`,
+    `Voir et partager le bon : ${url}`,
     "Pour l'utiliser : choisir une soirée payante dans l'app et saisir le code à l'inscription. Si la soirée coûte plus cher, la différence se règle en ligne ; si elle coûte moins, le reste n'est ni rendu ni reporté.",
-    `Rétractation possible pendant 14 jours si la carte n'a pas été utilisée. Conditions : ${appUrl()}/conditions#cadeau`
+    `Rétractation possible pendant 14 jours si le bon n'a pas été utilisé. Conditions : ${appUrl()}/conditions#cadeau`
   ].join("\n");
   return { subject, html, text };
 }
@@ -197,25 +197,25 @@ async function sendGiftEmail(db, id) {
     .select("*");
   const card = data && data[0];
   if (!card) return true;
-  const sent = await sendViaBrevo({ to: card.buyer_email, toName: card.buyer_name, ...buildGiftEmail(card), tag: "carte-cadeau" });
+  const sent = await sendViaBrevo({ to: card.buyer_email, toName: card.buyer_name, ...buildGiftEmail(card), tag: "bon-cadeau" });
   if (!sent.ok) {
-    console.error("Email carte cadeau non envoyé:", sent.error || sent.skipped);
+    console.error("Email bon cadeau non envoyé:", sent.error || sent.skipped);
     await db.from("gift_cards").update({ email_sent_at: null }).eq("id", id);
     return false;
   }
-  const info = `${card.buyer_name} <${card.buyer_email}> a acheté une carte cadeau : ${card.label}, ${euro(card.value)}, code ${card.code}, valable jusqu'au ${day(card.expires_at)}.`;
-  await sendViaBrevo({ to: notifyEmail(), toName: "Spritz Connection", subject: `Carte cadeau vendue — ${euro(card.value)}`, html: `<p>${esc(info)}</p>`, text: info, tag: "notif-cadeau" });
+  const info = `${card.buyer_name} <${card.buyer_email}> a acheté un bon cadeau : ${card.label}, ${euro(card.value)}, code ${card.code}, valable jusqu'au ${day(card.expires_at)}.`;
+  await sendViaBrevo({ to: notifyEmail(), toName: "Spritz Connection", subject: `Bon cadeau vendu — ${euro(card.value)}`, html: `<p>${esc(info)}</p>`, text: info, tag: "notif-cadeau" });
   return true;
 }
 
 // ---------- Page de la carte ----------
 // L'identifiant (UUID) n'est connu que de l'acheteur et des personnes à qui il envoie le lien.
 export async function readGiftCard(db, id) {
-  if (!UUID.test(String(id || ""))) return { status: 404, error: "Carte cadeau introuvable" };
+  if (!UUID.test(String(id || ""))) return { status: 404, error: "Bon cadeau introuvable" };
   const load = () => db.from("gift_cards").select("*").eq("id", id).maybeSingle();
   let { data: card, error } = await load();
   if (error) throw error;
-  if (!card) return { status: 404, error: "Carte cadeau introuvable" };
+  if (!card) return { status: 404, error: "Bon cadeau introuvable" };
   if (!card.paid || !card.email_sent_at) {
     await settleGiftCard(db, card);
     ({ data: card } = await load());
@@ -268,12 +268,12 @@ export async function holdGiftCard(db, card, registrationId, { confirmPaid } = {
       .maybeSingle();
     if (old && !old.paid) {
       const creds = sumupCredentials(old.sumup_account);
-      const busy = { error: "Un paiement est déjà en cours avec cette carte. Termine-le, ou réessaie dans 30 minutes." };
+      const busy = { error: "Un paiement est déjà en cours avec ce bon. Termine-le, ou réessaie dans 30 minutes." };
       if (!creds || !old.sumup_checkout_id) return busy;
       const state = await sumupCheckout(creds.apiKey, old.sumup_checkout_id).catch(() => null);
       if (state?.status === "PAID") {
         if (confirmPaid) await confirmPaid(old.id);
-        return { error: "Cette carte cadeau vient d'être utilisée : ton billet arrive par email." };
+        return { error: "Ce bon cadeau vient d'être utilisé : ton billet arrive par email." };
       }
       if (state?.status !== "EXPIRED") {
         const off = await sumupCheckout(creds.apiKey, old.sumup_checkout_id, "DELETE").catch(() => null);
@@ -298,7 +298,7 @@ export async function holdGiftCard(db, card, registrationId, { confirmPaid } = {
     .or(`hold_until.is.null,hold_until.lt.${now.toISOString()}`)
     .select("id");
   if (error) throw error;
-  if (!data?.length) return { error: "Cette carte cadeau est déjà en cours d'utilisation. Réessaie dans 30 minutes." };
+  if (!data?.length) return { error: "Ce bon cadeau est déjà en cours d'utilisation. Réessaie dans 30 minutes." };
   return { ok: true };
 }
 

@@ -64,7 +64,7 @@ export default function GiftCard() {
   return (
     <div style={wrap}>
       <div style={{ background: colors.surface, borderRadius: 20, overflow: "hidden", boxShadow: "0 8px 24px rgba(6,43,73,0.16)" }}>
-        <img src={giftDesign(card.design).src} alt={`${GIFT_NAME}, une soirée à offrir`} style={{ display: "block", width: "100%" }} />
+        <img src={giftDesign(card.design).src} alt={`${GIFT_NAME}, bon cadeau`} style={{ display: "block", width: "100%" }} />
         <div style={{ padding: "18px 20px 22px", textAlign: "center" }}>
           <h1 style={{ fontFamily: fonts.display, fontSize: 22, color: colors.navy, margin: "0 0 6px" }}>
             {card.recipient ? `Pour ${card.recipient}` : "Une soirée italienne t'attend"}

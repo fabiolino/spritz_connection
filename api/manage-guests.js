@@ -512,7 +512,7 @@ export default async function handler(req, res) {
     }
     if (action === "gift-cancel") {
       const done = await cancelGiftCard(supabaseAdmin, req.body.giftId);
-      if (!done) return res.status(409).json({ error: "Carte déjà utilisée, déjà annulée ou en cours d'utilisation." });
+      if (!done) return res.status(409).json({ error: "Bon déjà utilisé, déjà annulé ou en cours d'utilisation." });
       return res.status(200).json({ ok: true });
     }
 

@@ -31,7 +31,7 @@ export default function Register() {
   const [error, setError] = useState("");
   const [availableReferralCredits, setAvailableReferralCredits] = useState(0);
   const [useReferralCredit, setUseReferralCredit] = useState(false);
-  const [gift, setGift] = useState(null); // carte cadeau vérifiée : { code, value, label }
+  const [gift, setGift] = useState(null); // bon cadeau vérifié : { code, value, label }
 
   useEffect(() => {
     async function load() {
@@ -414,7 +414,7 @@ export default function Register() {
           : total === 0
           ? "Confirmer mon inscription gratuite"
           : toPay === 0
-          ? "Réserver avec ma carte cadeau"
+          ? "Réserver avec mon bon cadeau"
           : `Payer ${formatEuro(toPay)} en ligne`}
       </button>
     </div>

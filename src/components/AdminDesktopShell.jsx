@@ -8,7 +8,7 @@ export const ADMIN_SECTIONS = [
   { key: "autres", label: "Autres applications", icon: Inbox },
   { key: "membres", label: "Membres & Spritz Crew", icon: Users },
   { key: "lieux", label: "Lieux partenaires", icon: Building2 },
-  { key: "cadeaux", label: "Cartes cadeaux", icon: Gift },
+  { key: "cadeaux", label: "Bons cadeaux", icon: Gift },
   { key: "provenance", label: "Comment ils nous ont connus", icon: Compass },
   { key: "propositions", label: "Propositions & co-organisateurs", icon: ClipboardCheck },
   { key: "nouveautes", label: "Nouveautés de l'app", icon: Sparkles }

@@ -539,7 +539,7 @@ async function handleCheckout(req, res) {
   let regId = randomUUID();
   let giftFields = {};
   if (req.body.giftCode) {
-    if (!giftAllowed) return res.status(400).json({ error: "Les cartes cadeaux ne sont pas acceptées ici." });
+    if (!giftAllowed) return res.status(400).json({ error: "Les bons cadeaux ne sont pas acceptés ici." });
     giftCard = await findGiftCard(supabaseAdmin, req.body.giftCode);
     const problem = giftProblem(giftCard);
     if (problem) return res.status(400).json({ error: problem });

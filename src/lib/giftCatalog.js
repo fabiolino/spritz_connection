@@ -21,8 +21,16 @@ export const GIFT_AMORE = {
   label: "Amore all'italiana",
   detail: "3 verres dans 3 lieux italiens du 9e, à deux pas les uns des autres. Dimanche 14 février, de 17h à 21h, par personne",
   unit: 25,
+  day: "2027-02-14",
+  validity: "Valable le dimanche 14 février 2027",
+  endsAt: "2027-02-14T20:00:00.000Z", // 21 h à Paris
   open: false
 };
+
+// Validité affichée partout : un an à partir de l'achat, sauf l'édition Saint-Valentin (jour fixe)
+export function giftValidity(design) {
+  return design === "amore" ? GIFT_AMORE.validity : "Valable 1 an à partir de la date d'achat";
+}
 
 export const GIFT_DESIGNS = [
   { id: "spritz", label: "Spritz", src: "/cadeaux/spritz.jpg" },

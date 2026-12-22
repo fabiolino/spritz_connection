@@ -2,7 +2,7 @@
 // Tout est à fond perdu : moitié haute = recto, moitié basse = verso (dédicace, code, QR code).
 // Pliée en deux, impression à l'extérieur, la page tient dans une enveloppe A5.
 import { loadImage, loadPosterFonts, qrImage, roundRect, wrap } from "./poster";
-import { giftDesign } from "./giftCatalog";
+import { giftDesign, giftValidity } from "./giftCatalog";
 
 const W = 1654; // A4 à 200 points par pouce
 const H = 2339;
@@ -107,13 +107,19 @@ export async function drawGift(canvas, card, url) {
   ctx.fill();
   ctx.drawImage(qr, px0 - 162, 330, 324, 324);
   text(card.code, "700 47px Menlo, Consolas, monospace", "#FFFFFF", 742);
-  text("Valable une fois, à réserver avant le", `500 28px ${BODY}`, "#FFFFFF", 800);
-  text(new Date(card.expiresAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), `700 34px ${BODY}`, "#FFFFFF", 844);
+  const bought = new Date(card.paidAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const [v1, v2] = amore ? ["Valable le", giftValidity(card.design).replace("Valable le ", "")] : ["Valable 1 an à partir de la date d'achat", `Acheté le ${bought}`];
+  text(v1, `500 28px ${BODY}`, "#FFFFFF", 802, 530);
+  text(v2, `700 34px ${BODY}`, "#FFFFFF", 848);
   [
-    "Scanne le QR code et choisis ta soirée,",
-    "selon les places disponibles.",
-    "Plus chère : la différence se paie en ligne.",
-    "Moins chère : le reste n'est ni rendu ni reporté.",
+    ...(amore
+      ? ["Scanne le QR code pour réserver tes places.", "3 verres : un dans chacun des 3 lieux.", "Selon les places disponibles."]
+      : [
+          "Scanne le QR code et choisis ta soirée,",
+          "selon les places disponibles.",
+          "Plus chère : la différence se paie en ligne.",
+          "Moins chère : le reste n'est ni rendu ni reporté."
+        ]),
     new URL("/conditions", url).href.replace(/^https?:\/\//, "")
   ].forEach((t, i) => text(t, `500 23px ${BODY}`, "rgba(255,255,255,0.88)", 916 + i * 34));
   ctx.restore();

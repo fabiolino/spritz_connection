@@ -37,7 +37,7 @@ import { claimExternalRegistration } from "./_claim-external.js";
 import { deleteAccount } from "./_account.js";
 import { randomUUID } from "node:crypto";
 import { splitWithGift } from "../src/lib/giftCatalog.js";
-import { buyGiftCard, readGiftCard, checkGiftCode, findGiftCard, giftProblem, holdGiftCard, CHECKOUT_MINUTES } from "./_giftcards.js";
+import { buyGiftCard, readGiftCard, checkGiftCode, findGiftCard, giftProblem, giftEventProblem, holdGiftCard, CHECKOUT_MINUTES } from "./_giftcards.js";
 import {
   MAX_GROUP,
   parseQuantity,
@@ -414,6 +414,7 @@ async function handleCheckout(req, res) {
   let description = "Spritz Connection — adhésion";
   let usedReferralCredit = false;
   let giftAllowed = false;
+  let giftEvent = null;
   let sumupAccount = null; // compte SumUp du lieu (null = compte de Spritz Connection)
 
   if (isMembership) {
@@ -421,7 +422,7 @@ async function handleCheckout(req, res) {
   } else {
     const { data: event, error: eventError } = await supabaseAdmin
       .from("events")
-      .select("id, title, price_member, price_nonmember, is_free, sumup_link, seats, taken, approved, venue_id, venue_managed")
+      .select("id, title, price_member, price_nonmember, is_free, sumup_link, seats, taken, approved, venue_id, venue_managed, event_date")
       .eq("id", eventId)
       .maybeSingle();
     if (eventError || !event || !event.approved) {
@@ -433,6 +434,7 @@ async function handleCheckout(req, res) {
 
     // Soirée organisée et vendue par le lieu lui-même : nos cartes cadeaux n'y sont pas acceptées
     giftAllowed = !event.venue_managed;
+    giftEvent = event;
 
     // Compte SumUp du lieu, s'il en a un
     if (event.venue_id) {
@@ -541,7 +543,7 @@ async function handleCheckout(req, res) {
   if (req.body.giftCode) {
     if (!giftAllowed) return res.status(400).json({ error: "Les bons cadeaux ne sont pas acceptés ici." });
     giftCard = await findGiftCard(supabaseAdmin, req.body.giftCode);
-    const problem = giftProblem(giftCard);
+    const problem = giftProblem(giftCard) || giftEventProblem(giftCard, giftEvent);
     if (problem) return res.status(400).json({ error: problem });
     const split = splitWithGift(amount, giftCard.value);
     toPay = split.toPay;

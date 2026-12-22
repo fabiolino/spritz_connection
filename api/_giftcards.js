@@ -14,7 +14,7 @@ import { randomInt } from "node:crypto";
 import { sendViaBrevo } from "./_email.js";
 import { notifyEmail } from "./_notify.js";
 import { sumupCredentials } from "./_registration.js";
-import { GIFT_AMORE, GIFT_NAME, GIFT_VALIDITY_MONTHS, giftProduct, giftDesign, normalizeGiftCode } from "../src/lib/giftCatalog.js";
+import { GIFT_AMORE, GIFT_NAME, GIFT_VALIDITY_MONTHS, giftProduct, giftValidity, giftDesign, normalizeGiftCode } from "../src/lib/giftCatalog.js";
 
 export const HOLD_MINUTES = 35;
 export const CHECKOUT_MINUTES = 30;
@@ -47,6 +47,13 @@ export function expiryFrom(date = new Date()) {
   const d = new Date(date);
   d.setMonth(d.getMonth() + GIFT_VALIDITY_MONTHS);
   return d.toISOString();
+}
+
+// Le bon Saint-Valentin ne vaut que pour la soirée du 14 février
+export function giftEventProblem(card, event) {
+  if (card?.product !== GIFT_AMORE.id) return null;
+  const eventDay = new Date(event.event_date).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  return eventDay === GIFT_AMORE.day ? null : "Ce bon cadeau est réservé à la soirée de la Saint-Valentin, le dimanche 14 février 2027.";
 }
 
 // Pourquoi une carte ne peut pas être utilisée (null si elle est valable)
@@ -142,7 +149,7 @@ export async function settleGiftCard(db, card) {
     const now = new Date();
     const { error } = await db
       .from("gift_cards")
-      .update({ paid: true, paid_at: now.toISOString(), expires_at: expiryFrom(now) })
+      .update({ paid: true, paid_at: now.toISOString(), expires_at: card.product === GIFT_AMORE.id ? GIFT_AMORE.endsAt : expiryFrom(now) })
       .eq("id", card.id)
       .eq("paid", false);
     if (error) return { retry: error.message };
@@ -168,7 +175,7 @@ export function buildGiftEmail(card) {
 <div style="border:2px dashed #EADFC4;border-radius:14px;padding:16px;text-align:center;margin-bottom:16px">
 <div style="font-weight:700">${esc(card.label)}</div>
 <div style="font-family:Menlo,Consolas,monospace;font-size:21px;font-weight:700;letter-spacing:2px;margin:8px 0">${esc(card.code)}</div>
-<div style="font-size:13px;color:#5C6B7A">Valeur ${euro(card.value)} · valable jusqu'au ${esc(day(card.expires_at))}</div></div>
+<div style="font-size:13px;color:#5C6B7A">Valeur ${euro(card.value)} · acheté le ${esc(day(card.paid_at))}<br>${esc(giftValidity(card.design))}</div></div>
 <div style="text-align:center">${btn(url, "Voir le cadeau", true)}<br>${btn(share, "L'envoyer par WhatsApp", false)}</div>
 <p style="margin:12px 0 6px"><strong>À offrir en main propre ?</strong> La page du cadeau propose une version à imprimer, avec le prénom et ton message.</p>
 <p style="margin:12px 0 6px"><strong>Comment l'utiliser ?</strong> Il suffit de choisir une soirée payante dans l'app, puis de saisir le code au moment de l'inscription. Selon les places disponibles.</p>
@@ -182,7 +189,7 @@ export function buildGiftEmail(card) {
     `Ton paiement de ${euro(card.value)} est confirmé.`,
     `Bon cadeau : ${card.label}`,
     `Code : ${card.code}`,
-    `Valable jusqu'au ${day(card.expires_at)}, pour une seule soirée.`,
+    `${giftValidity(card.design)}, pour une seule soirée (acheté le ${day(card.paid_at)}).`,
     `Voir, partager ou imprimer le bon : ${url}`,
     "Pour l'utiliser : choisir une soirée payante dans l'app et saisir le code à l'inscription. Si la soirée coûte plus cher, la différence se règle en ligne ; si elle coûte moins, le reste n'est ni rendu ni reporté.",
     `Rétractation possible pendant 14 jours si le bon n'a pas été utilisé. Conditions : ${appUrl()}/conditions#cadeau`
@@ -238,6 +245,7 @@ export async function readGiftCard(db, id) {
       recipient: card.recipient_name,
       message: card.message,
       expiresAt: card.expires_at,
+      paidAt: card.paid_at,
       problem: card.paid ? giftProblem(card) : null
     }
   };

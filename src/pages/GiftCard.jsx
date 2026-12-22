@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { colors, fonts } from "../lib/theme";
-import { GIFT_NAME, giftDesign } from "../lib/giftCatalog";
+import { GIFT_NAME, giftDesign, giftValidity } from "../lib/giftCatalog";
 import { giftPdf, saveGiftPdf } from "../lib/giftPrint";
 import { rememberGiftCode } from "../components/GiftCodeField.jsx";
 
@@ -87,7 +87,9 @@ export default function GiftCard() {
             <strong style={{ fontSize: 14.5 }}>{card.label}</strong>
             <div style={{ fontFamily: "Menlo, Consolas, monospace", fontSize: 21, fontWeight: 700, margin: "8px 0", textDecoration: card.problem ? "line-through" : "none" }}>{card.code}</div>
             <div style={{ fontSize: 13, color: colors.muted }}>
-              Valeur {euro(card.value)} · jusqu'au {new Date(card.expiresAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+              Valeur {euro(card.value)} · acheté le {new Date(card.paidAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+              <br />
+              {giftValidity(card.design)}
             </div>
           </div>
         </div>
@@ -101,7 +103,9 @@ export default function GiftCard() {
           <button style={{ ...button(false), opacity: pdf ? 1 : 0.55 }} disabled={!pdf} onClick={() => saveGiftPdf(pdf)}>Imprimer le bon cadeau</button>
           <p style={{ fontSize: 12.5, lineHeight: 1.45, color: colors.muted, margin: "8px 0 0", textAlign: "center" }}>Une feuille A4, en couleur, à plier en deux.</p>
           <p style={{ fontSize: 13, lineHeight: 1.5, color: colors.muted, marginTop: 14 }}>
-            Choisis une soirée payante : le code se remplit tout seul à l'inscription. Valable pour une seule soirée, selon les places disponibles.
+            {card.design === "amore"
+              ? "Réserve la soirée du 14 février : le code se remplit tout seul à l'inscription. Selon les places disponibles."
+              : "Choisis une soirée payante : le code se remplit tout seul à l'inscription. Valable pour une seule soirée, selon les places disponibles."}
           </p>
         </>
       )}

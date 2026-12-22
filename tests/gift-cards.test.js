@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { giftProduct, normalizeGiftCode, splitWithGift } from "../src/lib/giftCatalog.js";
-import { buyGiftCard, giftProblem, newGiftCode, expiryFrom, buildGiftEmail, HOLD_MINUTES, CHECKOUT_MINUTES } from "../api/_giftcards.js";
+import { buyGiftCard, giftEventProblem, giftProblem, newGiftCode, expiryFrom, buildGiftEmail, HOLD_MINUTES, CHECKOUT_MINUTES } from "../api/_giftcards.js";
 
 test("prix calculés par le serveur, choix invalides refusés", () => {
   assert.equal(giftProduct("aperitivo", 2).value, 30);
@@ -40,4 +40,10 @@ test("édition Saint-Valentin : 25 € par personne, refusée tant que la vente 
   assert.equal(giftProduct("amore", 2).value, 50);
   const r = await buyGiftCard(null, { formula: "amore", people: 2, buyerName: "a", buyerEmail: "a@b.fr", accepted: true });
   assert.equal(r.status, 400);
+});
+test("bon Saint-Valentin : seulement le 14 février, heure de Paris", () => {
+  const c = { product: "amore" };
+  assert.equal(giftEventProblem(c, { event_date: "2027-02-14T16:00:00Z" }), null);
+  assert.ok(giftEventProblem(c, { event_date: "2027-02-14T23:30:00Z" }));
+  assert.equal(giftEventProblem({ product: "aperitivo" }, { event_date: "2027-03-01T18:00:00Z" }), null);
 });

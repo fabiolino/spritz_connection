@@ -62,10 +62,11 @@ const SECTIONS = [
     id: "cadeau",
     title: "8. Bons cadeaux",
     paragraphs: [
-      "Le bon cadeau « Il Regalo » est vendu par Fabio Casilli (Spritz Connection) et payé en ligne. Il est valable 12 mois à compter de la date d'achat : la soirée doit être réservée avant la date de fin de validité indiquée sur le bon. Il n'est rattaché à aucune date ; la réservation se fait dans l'application, en saisissant le code du bon, selon la programmation et les places disponibles.",
+      "Le bon cadeau « Il Regalo » est vendu par Fabio Casilli (Spritz Connection) et payé en ligne. Il est valable 12 mois à compter de la date d'achat : la soirée doit être réservée avant la fin de ces 12 mois. La date d'achat figure sur le bon. Il n'est rattaché à aucune date ; la réservation se fait dans l'application, en saisissant le code du bon, selon la programmation et les places disponibles.",
       "Un bon cadeau s'utilise en une seule fois, pour une seule soirée et une seule réservation. Si le prix de la réservation dépasse la valeur du bon, la différence est payée en ligne. Si ce prix est inférieur, le solde n'est ni remboursé, ni reporté sur une autre soirée. Les prix sont ceux en vigueur au moment de la réservation.",
       "Le bon est accepté pour les soirées payantes réglées dans l'application et organisées par Spritz Connection. Il ne s'applique pas aux soirées gratuites, ni aux soirées organisées et vendues directement par un lieu partenaire (section 7).",
       "L'acheteur dispose de 14 jours à compter de l'achat pour se rétracter, sans motif, en écrivant à l'adresse de contact ci-dessous, tant que le bon n'a pas été utilisé. Il est remboursé par le même moyen de paiement dans les 14 jours suivant sa demande et le bon est désactivé. Une fois le bon utilisé, la réservation d'une soirée à date déterminée suit les règles des sections 3 à 5. Si Spritz Connection annule la soirée réservée, le bon redevient utilisable.",
+      "L'édition Saint-Valentin est valable uniquement pour la soirée « Amore all'italiana » du dimanche 14 février 2027. Si Spritz Connection annule cette soirée, le bon est intégralement remboursé.",
       "Le code vaut titre : toute personne qui le détient peut l'utiliser. Il ne doit être transmis qu'au bénéficiaire. Le bon ne peut être ni revendu, ni échangé contre des espèces."
     ]
   },

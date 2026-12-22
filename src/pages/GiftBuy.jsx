@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Lock } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
 import { colors, fonts } from "../lib/theme";
-import { GIFT_AMORE, giftDesign, GIFT_DESIGNS, GIFT_FORMULAS, GIFT_NAME, giftProduct } from "../lib/giftCatalog";
+import { GIFT_AMORE, giftDesign, GIFT_DESIGNS, GIFT_FORMULAS, GIFT_NAME, giftProduct, giftValidity } from "../lib/giftCatalog";
 
 const euro = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
 const input = { width: "100%", boxSizing: "border-box", border: `1px solid ${colors.border}`, borderRadius: 12, padding: "11px 12px", fontSize: 16, fontFamily: "inherit", color: colors.ink, background: "#fff", marginTop: 5 };
@@ -118,8 +118,8 @@ export default function GiftBuy() {
       </label>
 
       <ul style={{ fontSize: 13, lineHeight: 1.55, color: colors.muted, paddingLeft: 18, margin: "8px 0 14px" }}>
-        <li>Valable pour une seule soirée payante, selon les places disponibles.</li>
-        <li>Soirée plus chère : la différence se paie en ligne. Moins chère : le reste n'est pas rendu.</li>
+        <li>{giftValidity(design)}, selon les places disponibles.</li>
+        {!amore && <li>Pour une seule soirée payante. Plus chère : la différence se paie en ligne. Moins chère : le reste n'est pas rendu.</li>}
         <li>14 jours pour changer d'avis tant que le cadeau n'est pas utilisé.</li>
       </ul>
       <label style={{ display: "flex", gap: 10, fontSize: 13.5, lineHeight: 1.45, marginBottom: 14 }}>

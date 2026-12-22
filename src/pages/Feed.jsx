@@ -13,6 +13,7 @@ import { CategoryIcon } from "../lib/eventIcons";
 import { eventCover } from "../lib/covers";
 import { shareContent } from "../lib/share";
 import WhatsAppContact from "../components/WhatsAppContact.jsx";
+import GiftTile from "../components/GiftTile.jsx";
 
 
 const RADII = [5, 10, 20];
@@ -359,7 +360,10 @@ export default function Feed() {
         </p>
       )}
 
-      {visibleEvents.map((e) => {
+      {/* Toujours visible : après la première soirée, ou seul si la liste est vide */}
+      {!loading && visibleEvents.length === 0 && <GiftTile />}
+
+      {visibleEvents.map((e, index) => {
         const cat = getCategory(e.category);
         const d = userLocation ? distanceKm(userLocation.lat, userLocation.lon, e.latitude, e.longitude) : null;
         const coverUrl = eventCover(e, cat);
@@ -371,8 +375,8 @@ export default function Feed() {
         const timeStr = dateObj.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
         const band = categoryBand(cat);
         return (
+          <React.Fragment key={e.id}>
           <div
-            key={e.id}
             onClick={() => navigate(`/event/${e.id}`)}
             style={{
               position: "relative",
@@ -465,6 +469,8 @@ export default function Feed() {
               )}
             </div>
           </div>
+          {index === 0 && <GiftTile />}
+          </React.Fragment>
         );
       })}
 
@@ -551,23 +557,6 @@ export default function Feed() {
         }}
       >
         🏛️ Lieux partenaires
-      </button>
-      <button
-        onClick={() => navigate("/cadeau")}
-        style={{
-          width: "100%",
-          background: "none",
-          border: `1px solid ${colors.orange}`,
-          color: colors.orange,
-          borderRadius: 14,
-          padding: 12,
-          fontSize: 13,
-          fontWeight: 700,
-          cursor: "pointer",
-          marginBottom: 10
-        }}
-      >
-        🎁 Offrir une soirée
       </button>
       <button
         onClick={() => navigate("/help")}

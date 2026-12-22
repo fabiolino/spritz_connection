@@ -553,6 +553,23 @@ export default function Feed() {
         🏛️ Lieux partenaires
       </button>
       <button
+        onClick={() => navigate("/cadeau")}
+        style={{
+          width: "100%",
+          background: "none",
+          border: `1px solid ${colors.orange}`,
+          color: colors.orange,
+          borderRadius: 14,
+          padding: 12,
+          fontSize: 13,
+          fontWeight: 700,
+          cursor: "pointer",
+          marginBottom: 10
+        }}
+      >
+        🎁 Offrir une soirée
+      </button>
+      <button
         onClick={() => navigate("/help")}
         style={{
           width: "100%",

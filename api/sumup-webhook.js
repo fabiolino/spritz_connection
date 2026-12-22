@@ -12,6 +12,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
+import { settleGiftCard } from "./_giftcards.js";
 import { addTaken, settleReferralOnPaid, sumupCredentials } from "./_registration.js";
 
 const supabaseAdmin = createClient(
@@ -43,6 +44,14 @@ export default async function handler(req, res) {
       .maybeSingle();
     if (knownError) return retryLater(res, "lecture inscription", knownError.message);
     if (!known) {
+      // Achat d'une carte cadeau ?
+      const { data: card, error: cardError } = await supabaseAdmin.from("gift_cards").select("*").eq("sumup_checkout_id", checkoutId).maybeSingle();
+      if (cardError) return retryLater(res, "lecture carte cadeau", cardError.message);
+      if (card) {
+        const result = await settleGiftCard(supabaseAdmin, card);
+        if (result.retry) return retryLater(res, result.retry, card.id);
+        return res.status(200).json({ received: true, giftCard: true });
+      }
       // Paiement qui ne vient pas de l'app (ou déjà supprimé) : rien à faire, inutile de relancer
       return res.status(200).json({ received: true, skipped: "unknown checkout" });
     }

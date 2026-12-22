@@ -12,6 +12,7 @@ import AdminExternalImports from "../components/AdminExternalImports.jsx";
 import AdminReviewTools from "../components/AdminReviewTools.jsx";
 import AdminEventExtras from "../components/AdminEventExtras.jsx";
 import AdminUpdates from "../components/AdminUpdates.jsx";
+import AdminGiftCards from "../components/AdminGiftCards.jsx";
 import AdminHeardFrom from "../components/AdminHeardFrom.jsx";
 import { eventInviteUrl } from "../lib/invite";
 import { useIsDesktop } from "../lib/useIsDesktop";
@@ -1324,6 +1325,8 @@ export default function Admin() {
       {show("autres") && <AdminExternalImports adminSecret={adminSecret} events={allEvents} />}
 
       {show("nouveautes") && <AdminUpdates adminSecret={adminSecret} />}
+
+      {show("cadeaux") && <AdminGiftCards adminSecret={adminSecret} />}
 
       {show("provenance") && <AdminHeardFrom adminSecret={adminSecret} />}
 

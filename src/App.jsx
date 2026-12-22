@@ -38,6 +38,8 @@ import Conditions from "./pages/Conditions.jsx";
 import VenueTerms from "./pages/VenueTerms.jsx";
 import Communities from "./pages/Communities.jsx";
 import CommunityJoin from "./pages/CommunityJoin.jsx";
+import GiftBuy from "./pages/GiftBuy.jsx";
+import GiftCard from "./pages/GiftCard.jsx";
 import Soirees from "./pages/Soirees.jsx";
 import BroadcastBanner from "./components/BroadcastBanner.jsx";
 import NotifyBanner from "./components/NotifyBanner.jsx";
@@ -124,6 +126,8 @@ export default function App() {
           <Route path="/conditions-lieux" element={<VenueTerms />} />
           <Route path="/communities" element={<Communities />} />
           <Route path="/c/:code" element={<CommunityJoin />} />
+          <Route path="/cadeau" element={<GiftBuy />} />
+          <Route path="/cadeau/:id" element={<GiftCard />} />
           <Route path="/soirees" element={<Soirees />} />
           <Route path="/dopolavoro" element={<Soirees series="dopolavoro" />} />
       </Routes>

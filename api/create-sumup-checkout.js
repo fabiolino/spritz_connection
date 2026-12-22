@@ -5,6 +5,7 @@
 //   - (par défaut)  création d'un paiement SumUp pour une inscription ou une adhésion
 //   - "ticket"      lecture d'un billet (page /ticket/:id), avec vérification du paiement
 //   - "my-tickets"  liste des billets payés de l'utilisateur connecté
+//   - "gift-buy" / "gift-get" / "gift-check"  cartes cadeaux (voir api/_giftcards.js)
 //   - "external-reservation"  réservation (avec code) pour un événement réglé par un
 //                   lien de paiement externe : sert de justificatif, le paiement est
 //                   ensuite validé à la main par l'administrateur
@@ -34,6 +35,9 @@ import { sendRegistrationEmail } from "./_email.js";
 import { reservationExpiresAt, isReservationExpired } from "./_reservation-expiry.js";
 import { claimExternalRegistration } from "./_claim-external.js";
 import { deleteAccount } from "./_account.js";
+import { randomUUID } from "node:crypto";
+import { splitWithGift } from "../src/lib/giftCatalog.js";
+import { buyGiftCard, readGiftCard, checkGiftCode, findGiftCard, giftProblem, holdGiftCard, CHECKOUT_MINUTES } from "./_giftcards.js";
 import {
   MAX_GROUP,
   parseQuantity,
@@ -123,7 +127,7 @@ async function handleTicket(req, res) {
 
   let { data: reg, error } = await supabaseAdmin
     .from("registrations")
-    .select("id, event_id, user_id, option, amount, paid, ticket_code, sumup_checkout_id, sumup_account, created_at, paid_at, external, guest_name, quantity, attendee_names, confirmation_sent_at, reservation_expires_at, reservation_expired_at, checked_in_at")
+    .select("id, event_id, user_id, option, amount, paid, ticket_code, sumup_checkout_id, sumup_account, created_at, paid_at, external, guest_name, quantity, attendee_names, confirmation_sent_at, reservation_expires_at, reservation_expired_at, checked_in_at, gift_amount")
     .eq("id", registrationId)
     .maybeSingle();
   if (error || !reg) {
@@ -200,6 +204,7 @@ async function handleTicket(req, res) {
       venueName,
       option: reg.option,
       amount: reg.amount,
+      giftAmount: Number(reg.gift_amount) || 0,
       options: options || [],
       event
     }
@@ -408,6 +413,7 @@ async function handleCheckout(req, res) {
   let chosenOptions = [];
   let description = "Spritz Connection — adhésion";
   let usedReferralCredit = false;
+  let giftAllowed = false;
   let sumupAccount = null; // compte SumUp du lieu (null = compte de Spritz Connection)
 
   if (isMembership) {
@@ -415,7 +421,7 @@ async function handleCheckout(req, res) {
   } else {
     const { data: event, error: eventError } = await supabaseAdmin
       .from("events")
-      .select("id, title, price_member, price_nonmember, is_free, sumup_link, seats, taken, approved, venue_id")
+      .select("id, title, price_member, price_nonmember, is_free, sumup_link, seats, taken, approved, venue_id, venue_managed")
       .eq("id", eventId)
       .maybeSingle();
     if (eventError || !event || !event.approved) {
@@ -424,6 +430,9 @@ async function handleCheckout(req, res) {
     if (event.sumup_link) {
       return res.status(400).json({ error: "Cet événement se règle via son propre lien de paiement." });
     }
+
+    // Soirée organisée et vendue par le lieu lui-même : nos cartes cadeaux n'y sont pas acceptées
+    giftAllowed = !event.venue_managed;
 
     // Compte SumUp du lieu, s'il en a un
     if (event.venue_id) {
@@ -523,11 +532,38 @@ async function handleCheckout(req, res) {
     return res.status(200).json({ free: true, registrationId: freeReg.id });
   }
 
+  // Carte cadeau : couvre tout ou partie du total (amount reste le prix complet ;
+  // gift_amount est la part de la carte, le reste se paie en ligne)
+  let giftCard = null;
+  let toPay = amount;
+  let regId = randomUUID();
+  let giftFields = {};
+  if (req.body.giftCode) {
+    if (!giftAllowed) return res.status(400).json({ error: "Les cartes cadeaux ne sont pas acceptées ici." });
+    giftCard = await findGiftCard(supabaseAdmin, req.body.giftCode);
+    const problem = giftProblem(giftCard);
+    if (problem) return res.status(400).json({ error: problem });
+    const split = splitWithGift(amount, giftCard.value);
+    toPay = split.toPay;
+    giftFields = { gift_card_id: giftCard.id, gift_amount: split.gift };
+  }
+  const releaseGift = async () => {
+    if (giftCard) {
+      await supabaseAdmin.from("gift_cards").update({ hold_until: null, hold_registration_id: null })
+        .eq("id", giftCard.id).eq("hold_registration_id", regId);
+    }
+  };
+
   // Clés SumUp du bon compte (celui du lieu, ou celui de Spritz Connection)
   const creds = sumupCredentials(sumupAccount);
-  if (!creds) {
+  if (!creds && toPay > 0) {
     console.error("Compte SumUp non configuré :", sumupAccount || "(compte par défaut)");
     return res.status(503).json({ error: "Le paiement en ligne n'est pas encore disponible pour cet événement." });
+  }
+
+  if (giftCard) {
+    const hold = await holdGiftCard(supabaseAdmin, giftCard, regId, { confirmPaid: markPaid });
+    if (hold.error) return res.status(409).json({ error: hold.error });
   }
 
   // 1. On crée l'inscription d'abord (non payée), pour connaître son identifiant
@@ -535,6 +571,8 @@ async function handleCheckout(req, res) {
   let reg;
   try {
     reg = await insertRegistration(supabaseAdmin, {
+      id: regId,
+      ...giftFields,
       event_id: isMembership ? null : eventId,
       user_id: user ? user.id : null,
       guest_name: guest?.name || null,
@@ -549,13 +587,20 @@ async function handleCheckout(req, res) {
       amount,
       paid: false,
       used_referral_credit: usedReferralCredit,
-      ...(creds.account ? { sumup_account: creds.account } : {})
+      ...(creds?.account ? { sumup_account: creds.account } : {})
     });
   } catch (err) {
     console.error("Erreur insertion registration:", err);
+    await releaseGift();
     return res.status(500).json({ error: "Erreur lors de l'inscription" });
   }
   await insertOptions(supabaseAdmin, reg.id, chosenOptions);
+
+  // Carte cadeau qui couvre tout : rien à payer, l'inscription est confirmée tout de suite
+  if (giftCard && toPay === 0) {
+    await markPaid(reg.id);
+    return res.status(200).json({ free: true, registrationId: reg.id });
+  }
 
   // 2. Création du paiement SumUp
   // Pas de customer_id : SumUp attend l'identifiant d'un client SumUp, pas un e-mail
@@ -568,7 +613,8 @@ async function handleCheckout(req, res) {
     },
     body: JSON.stringify({
       checkout_reference: `${reg.id}`,
-      amount,
+      amount: toPay,
+      ...(giftCard ? { valid_until: new Date(Date.now() + CHECKOUT_MINUTES * 60000).toISOString() } : {}),
       currency: "EUR",
       merchant_code: creds.merchantCode,
       description,
@@ -618,6 +664,13 @@ export default async function handler(req, res) {
         console.error("Suppression de compte:", e);
         return res.status(500).json({ error: "Suppression impossible pour le moment. Écris-nous et on s'en occupe." });
       }
+    }
+    if (action === "gift-buy" || action === "gift-get" || action === "gift-check") {
+      const { status, ...result } =
+        action === "gift-buy" ? await buyGiftCard(supabaseAdmin, req.body)
+        : action === "gift-get" ? await readGiftCard(supabaseAdmin, req.body.id)
+        : await checkGiftCode(supabaseAdmin, req.body.code);
+      return res.status(status).json(result);
     }
     if (action === "claim-external") {
       const result = await claimExternalRegistration(supabaseAdmin, req.body || {});

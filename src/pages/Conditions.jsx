@@ -1,9 +1,9 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
 
-const UPDATED = "16 décembre 2026";
+const UPDATED = "22 décembre 2026";
 const CONTACT = "fabio@spritzconnection.fr";
 
 const SECTIONS = [
@@ -59,7 +59,18 @@ const SECTIONS = [
     ]
   },
   {
-    title: "8. Éditeur de l'application et contact",
+    id: "cadeau",
+    title: "8. Cartes cadeaux",
+    paragraphs: [
+      "La carte cadeau « Il Regalo » est vendue par Fabio Casilli (Spritz Connection) et payée en ligne. Elle est valable 12 mois à compter de la date d'achat : la soirée doit être réservée avant la date de fin de validité indiquée sur la carte. Elle n'est rattachée à aucune date ; la réservation se fait dans l'application, en saisissant le code de la carte, selon la programmation et les places disponibles.",
+      "Une carte cadeau s'utilise en une seule fois, pour une seule soirée et une seule réservation. Si le prix de la réservation dépasse la valeur de la carte, la différence est payée en ligne. S'il est inférieur, le solde n'est ni remboursé, ni reporté sur une autre soirée. Les prix sont ceux en vigueur au moment de la réservation.",
+      "Elle est acceptée pour les soirées payantes réglées dans l'application et organisées par Spritz Connection. Elle ne s'applique pas aux soirées gratuites, ni aux soirées organisées et vendues directement par un lieu partenaire (section 7).",
+      "L'acheteur dispose de 14 jours à compter de l'achat pour se rétracter, sans motif, en écrivant à l'adresse de contact ci-dessous, tant que la carte n'a pas été utilisée. Il est remboursé par le même moyen de paiement dans les 14 jours suivant sa demande et la carte est désactivée. Une fois la carte utilisée, la réservation d'une soirée à date déterminée suit les règles des sections 3 à 5. Si Spritz Connection annule la soirée réservée, la carte redevient utilisable.",
+      "Le code vaut titre : toute personne qui le détient peut l'utiliser. Il ne doit être transmis qu'au bénéficiaire. La carte ne peut être ni revendue, ni échangée contre des espèces."
+    ]
+  },
+  {
+    title: "9. Éditeur de l'application et contact",
     paragraphs: [
       "Spritz Connection est édité par Fabio Casilli, entrepreneur individuel, SIRET 877 504 050 00015, 41 rue de la Procession, 75015 Paris, France.",
       `Pour toute question relative à une réservation : ${CONTACT}.`
@@ -69,6 +80,10 @@ const SECTIONS = [
 
 export default function Conditions() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
   const p = { fontSize: 14, lineHeight: 1.65, margin: "0 0 10px", color: colors.ink };
   return (
     <div style={{ padding: "0 20px 48px" }}>
@@ -81,7 +96,7 @@ export default function Conditions() {
       <p style={{ ...p, color: colors.muted, fontSize: 12.5 }}>Dernière mise à jour : {UPDATED}</p>
       <p style={p}>Les présentes conditions précisent les règles applicables aux réservations et aux billets des soirées Spritz Connection. Elles complètent les informations affichées sur chaque événement.</p>
       {SECTIONS.map((section, i) => (
-        <section key={section.title} style={{ marginTop: 22 }}>
+        <section key={section.title} id={section.id} style={{ marginTop: 22 }}>
           <h2 style={{ fontFamily: fonts.display, fontSize: 17, color: colors.navy, margin: "0 0 8px" }}>{section.title}</h2>
           {section.paragraphs.map((paragraph, j) => <p key={j} style={p}>{paragraph}</p>)}
         </section>

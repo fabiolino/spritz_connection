@@ -4,6 +4,8 @@ import { ChevronLeft, Lock, Star, Gift } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { startCheckout } from "../lib/sumupClient";
 import { useAuth } from "../lib/AuthContext";
+import GiftCodeField from "../components/GiftCodeField.jsx";
+import { splitWithGift } from "../lib/giftCatalog";
 import { colors, fonts } from "../lib/theme";
 import { ADVANCE_PRICE_FOR_ALL, groupEntryPrice, onlineEntryPrice, isFormulaEvent } from "../lib/pricing";
 import GroupForm, { Stepper, emptyGroup, groupPayload, groupError, MAX_GROUP } from "../components/GroupForm.jsx";
@@ -29,6 +31,7 @@ export default function Register() {
   const [error, setError] = useState("");
   const [availableReferralCredits, setAvailableReferralCredits] = useState(0);
   const [useReferralCredit, setUseReferralCredit] = useState(false);
+  const [gift, setGift] = useState(null); // carte cadeau vérifiée : { code, value, label }
 
   useEffect(() => {
     async function load() {
@@ -38,7 +41,7 @@ export default function Register() {
       }
       const { data } = await supabase
         .from("events")
-        .select("price_member, price_nonmember, is_free, seats, taken")
+        .select("price_member, price_nonmember, is_free, seats, taken, venue_managed")
         .eq("id", id)
         .single();
 
@@ -100,6 +103,8 @@ export default function Register() {
     : onlineEntryPrice(event, isMember);
   const referralDiscount = applyReferralCredit ? Math.min(formulaMode ? optionsTotal : entryTotal, referralUnit) : 0;
   const total = Math.round((entryTotal - referralDiscount + optionsTotal + (withMembership ? MEMBERSHIP_PRICE : 0)) * 100) / 100;
+  const giftSplit = splitWithGift(total, gift?.value);
+  const toPay = gift ? giftSplit.toPay : total;
   const option = withMembership ? "both" : "billet";
 
   async function handlePay() {
@@ -120,6 +125,7 @@ export default function Register() {
         option,
         optionQuantities: Object.fromEntries(chosenOptions.map((o) => [o.id, optionQty[o.id]])),
         useReferralCredit: applyReferralCredit,
+        ...(gift && total > 0 ? { giftCode: gift.code } : {}),
         ...groupPayload(group, user)
       });
     } catch (err) {
@@ -372,6 +378,10 @@ export default function Register() {
         </p>
       )}
 
+      {!event.is_free && !event.venue_managed && (
+        <GiftCodeField gift={gift} onChange={setGift} split={total > 0 ? giftSplit : null} />
+      )}
+
       {error && <p style={{ color: colors.red, fontSize: 13, marginBottom: 10 }}>{error}</p>}
 
       <button
@@ -394,7 +404,7 @@ export default function Register() {
           boxShadow: "0 4px 12px rgba(232,95,38,0.3)"
         }}
       >
-        {total === 0 ? <Gift size={15} /> : <Lock size={15} />}{" "}
+        {toPay === 0 ? <Gift size={15} /> : <Lock size={15} />}{" "}
         {seatsLeft === 0
           ? "Complet"
           : loading
@@ -403,7 +413,9 @@ export default function Register() {
           ? "Choisis au moins une formule"
           : total === 0
           ? "Confirmer mon inscription gratuite"
-          : `Payer ${formatEuro(total)} en ligne`}
+          : toPay === 0
+          ? "Réserver avec ma carte cadeau"
+          : `Payer ${formatEuro(toPay)} en ligne`}
       </button>
     </div>
   );

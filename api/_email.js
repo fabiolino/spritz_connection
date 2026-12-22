@@ -98,6 +98,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   let status;
   if (isFree) status = `✅ Ton inscription${group} est confirmée.`;
   else if (toPay) status = `📝 Ta réservation${group} est enregistrée. Il reste à régler <strong>${euro(reg.amount)}</strong> via SumUp.`;
+  else if (Number(reg.gift_amount) >= Number(reg.amount)) status = `✅ Ton inscription${group} est confirmée, réglée avec ta carte cadeau.`;
   else status = `✅ Ton paiement de <strong>${euro(reg.amount)}</strong>${group} est confirmé.`;
 
   const names = (reg.attendee_names || []).filter(Boolean);
@@ -130,6 +131,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
         ${receiptRows}
         <tr><td colspan="2" style="border-top:1px solid #EADFC4;padding-top:2px"></td></tr>
         ${row(toPay ? "Total à régler" : "Total payé", euro(reg.amount), true)}
+        ${Number(reg.gift_amount) > 0 ? row("dont carte cadeau", euro(reg.gift_amount)) : ""}
       </table>
       ${venueName && !toPay ? `<div style="font-size:12px;color:${MUTED};margin-top:8px">Paiement encaissé par ${esc(venueName)}.</div>` : ""}
     </div>
@@ -207,7 +209,8 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
           payerName ? `Au nom de : ${payerName}` : "",
           ...(entryAmount > 0.004 ? [`${quantity > 1 ? `${quantity} entrées` : "Entrée"} : ${euro(entryAmount)}`] : []),
           ...(options || []).map((o) => `${(o.quantity || 1) > 1 ? `${o.quantity} × ` : ""}${o.label} : ${euro(lineTotal(o))}`),
-          `${toPay ? "Total à régler" : "Total payé"} : ${euro(reg.amount)}`
+          `${toPay ? "Total à régler" : "Total payé"} : ${euro(reg.amount)}`,
+          ...(Number(reg.gift_amount) > 0 ? [`dont carte cadeau : ${euro(reg.gift_amount)}`] : [])
         ]
       : []),
     `Code : ${reg.ticket_code}`,

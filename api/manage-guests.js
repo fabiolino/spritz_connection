@@ -13,6 +13,7 @@ import { notifyWaitlist, waitlistFor } from "./_waitlist.js";
 import { ratingsFor } from "./_ratings.js";
 import { contactsFor, mediaFor, mediaDelete } from "./_contacts.js";
 import { sendListCampaign, buildUpdateHtml } from "./_announce.js";
+import { listGiftCards, cancelGiftCard } from "./_giftcards.js";
 import { sendBroadcast, listBroadcasts, broadcastAudience } from "./_broadcast.js";
 import {
   addTaken,
@@ -502,6 +503,16 @@ export default async function handler(req, res) {
       }
       const sent = await sendRegistrationEmail(supabaseAdmin, registrationId, { force: true });
       if (!sent) return res.status(400).json({ error: "Email non envoyé : aucune adresse pour cette inscription, ou erreur Brevo." });
+      return res.status(200).json({ ok: true });
+    }
+
+    // Cartes cadeaux vendues, et annulation après remboursement
+    if (action === "gift-list") {
+      return res.status(200).json({ cards: await listGiftCards(supabaseAdmin) });
+    }
+    if (action === "gift-cancel") {
+      const done = await cancelGiftCard(supabaseAdmin, req.body.giftId);
+      if (!done) return res.status(409).json({ error: "Carte déjà utilisée, déjà annulée ou en cours d'utilisation." });
       return res.status(200).json({ ok: true });
     }
 

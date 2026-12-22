@@ -86,6 +86,12 @@ export function paymentOf(reg) {
   return { total, paid: 0, due: total, label: "À régler sur place" };
 }
 
+// Part réglée par carte cadeau : encaissée par Spritz Connection, à reverser au lieu
+export function giftNote(reg) {
+  const gift = Number(reg.gift_amount) || 0;
+  return gift > 0 && reg.paid ? `dont ${euro(gift)} par carte cadeau, encaissés par Spritz Connection` : "";
+}
+
 const TH = `style="text-align:left;padding:6px 8px;border-bottom:2px solid ${INK};font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:${MUTED}"`;
 const TD = `style="padding:7px 8px;border-bottom:1px solid ${LINE};font-size:14px;vertical-align:top"`;
 
@@ -104,7 +110,7 @@ export function participantsTable(rows, { withEmail }) {
   const body = rows
     .map((r) => {
       const p = paymentOf(r.reg);
-      return `<tr><td ${TD}><strong>${esc(r.name)}</strong>${r.firstTime ? ` <span style="background:#FFC52B;color:${INK};border-radius:10px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap">1re fois</span>` : ""}</td>${withEmail ? `<td ${TD}>${esc(r.email || "—")}</td>` : ""}<td ${TD}>${esc(r.reg.guest_phone || "—")}</td><td ${TD}>${r.reg.quantity || 1}</td><td ${TD}>${p.total === 0 ? "Gratuit" : euro(p.paid)}</td><td ${TD}>${p.due > 0 ? `<strong style="color:${ORANGE}">${euro(p.due)}</strong>` : euro(0)}</td></tr>`;
+      return `<tr><td ${TD}><strong>${esc(r.name)}</strong>${r.firstTime ? ` <span style="background:#FFC52B;color:${INK};border-radius:10px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap">1re fois</span>` : ""}</td>${withEmail ? `<td ${TD}>${esc(r.email || "—")}</td>` : ""}<td ${TD}>${esc(r.reg.guest_phone || "—")}</td><td ${TD}>${r.reg.quantity || 1}</td><td ${TD}>${p.total === 0 ? "Gratuit" : euro(p.paid)}${giftNote(r.reg) ? `<br><span style="font-size:12px;color:${MUTED}">${giftNote(r.reg)}</span>` : ""}</td><td ${TD}>${p.due > 0 ? `<strong style="color:${ORANGE}">${euro(p.due)}</strong>` : euro(0)}</td></tr>`;
     })
     .join("");
   const places = rows.reduce((n, r) => n + (r.reg.quantity || 1), 0);
@@ -118,7 +124,7 @@ function textTable(rows, { withEmail }) {
   return rows
     .map((r) => {
       const p = paymentOf(r.reg);
-      return `- ${r.name}${r.firstTime ? " (1re fois)" : ""}${withEmail && r.email ? ` <${r.email}>` : ""} — ${r.reg.guest_phone || "mobile ?"} — ${r.reg.quantity || 1} place(s) — ${p.label}${p.due > 0 ? ` (${euro(p.due)} sur place)` : ""}`;
+      return `- ${r.name}${r.firstTime ? " (1re fois)" : ""}${withEmail && r.email ? ` <${r.email}>` : ""} — ${r.reg.guest_phone || "mobile ?"} — ${r.reg.quantity || 1} place(s) — ${p.label}${p.due > 0 ? ` (${euro(p.due)} sur place)` : ""}${giftNote(r.reg) ? ` (${giftNote(r.reg)})` : ""}`;
     })
     .join("\n");
 }
@@ -127,7 +133,7 @@ function textTable(rows, { withEmail }) {
 export async function loadEventRows(supabaseAdmin, eventId) {
   const { data: regs } = await supabaseAdmin
     .from("registrations")
-    .select("id, user_id, guest_name, guest_email, guest_phone, quantity, amount, paid, external, created_at, reservation_expired_at")
+    .select("id, user_id, guest_name, guest_email, guest_phone, quantity, amount, paid, external, created_at, reservation_expired_at, gift_amount")
     .eq("event_id", eventId)
     .order("created_at", { ascending: true });
   const list = (regs || []).filter((r) => (r.paid || r.external) && !r.reservation_expired_at);

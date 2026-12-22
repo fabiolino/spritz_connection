@@ -405,6 +405,12 @@ export default function Ticket() {
                 <span>{ticket.paid ? "Total payé" : "Total à régler"}</span>
                 <span>{formatEuro(ticket.amount)}</span>
               </div>
+              {ticket.giftAmount > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0 0", color: colors.muted }}>
+                  <span>dont carte cadeau</span>
+                  <span>{formatEuro(ticket.giftAmount)}</span>
+                </div>
+              )}
               {ticket.paid && ticket.paidAt && (
                 <div style={{ fontSize: 12, color: colors.muted, marginTop: 8 }}>
                   Payé le{" "}

@@ -1,101 +1,122 @@
 // Bon cadeau à imprimer : une page A4 dessinée dans un <canvas>, enregistrée en PDF.
-// Moitié haute : le visuel. Moitié basse : prénom, message, code et QR code.
-// Pliée en deux, la page tient dans une enveloppe A5.
+// Tout est à fond perdu : moitié haute = recto, moitié basse = verso (dédicace, code, QR code).
+// Pliée en deux, impression à l'extérieur, la page tient dans une enveloppe A5.
 import { loadImage, loadPosterFonts, qrImage, roundRect, wrap } from "./poster";
 import { giftDesign } from "./giftCatalog";
 
 const W = 1654; // A4 à 200 points par pouce
 const H = 2339;
+const FOLD = 1170; // pli : recto au-dessus, verso en dessous
 const NAVY = "#062B49";
-const MUTED = "#5C6B7A";
 const BODY = "'Space Grotesk', sans-serif";
 
 const euro = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
 
+// Confettis du logo, sur les bords du verso
+const CONFETTI = [
+  [70, 70, 15, "#F05A19"], [150, 130, 9, "#4A8FC0"], [60, 190, 10, "#FFC52B"], [240, 62, 10, "#DC4326"], [340, 96, 8, "#2B5BAB"],
+  [900, 60, 11, "#FFC52B"], [985, 120, 14, "#DC4326"], [800, 88, 8, "#4A8FC0"], [1010, 235, 9, "#2B5BAB"], [50, 330, 8, "#DC4326"],
+  [66, 1000, 12, "#4A8FC0"], [130, 1085, 15, "#DC4326"], [230, 1115, 9, "#FFC52B"], [55, 1115, 9, "#F05A19"], [1000, 1000, 10, "#F05A19"],
+  [935, 1095, 14, "#2B5BAB"], [820, 1122, 9, "#DC4326"], [1015, 1110, 9, "#FFC52B"], [48, 700, 9, "#FFC52B"], [1018, 690, 8, "#4A8FC0"]
+];
+
 export async function drawGift(canvas, card, url) {
-  const [visual, qr] = await Promise.all([loadImage(giftDesign(card.design).src), qrImage(url), loadPosterFonts()]);
-  const accent = card.design === "amore" ? "#C62A1E" : "#F05A19";
+  const amore = card.design === "amore";
+  const [front, qr] = await Promise.all([
+    loadImage(`/cadeaux/impression-${giftDesign(card.design).id}.jpg`),
+    qrImage(url),
+    loadPosterFonts()
+  ]);
+  if (!front || !qr) throw new Error("visuel ou QR code indisponible");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = "center";
+  const accent = amore ? "#C62A1E" : "#F05A19";
+  const panel = amore ? "#A8201F" : NAVY;
 
-  // Moitié haute
-  const size = 1020;
-  if (visual) {
-    ctx.save();
-    roundRect(ctx, (W - size) / 2, 75, size, size, 36);
-    ctx.clip();
-    ctx.drawImage(visual, (W - size) / 2, 75, size, size);
-    ctx.restore();
-  }
+  // Recto : moitié haute, jusqu'aux bords
+  ctx.drawImage(front, 0, 0, W, FOLD);
 
-  // Repères de pliage, discrets
-  ctx.strokeStyle = "#C9C2B2";
-  ctx.lineWidth = 2;
-  for (const x of [30, W - 80]) {
+  // Verso : moitié basse, jusqu'aux bords. À gauche la dédicace, à droite le bon
+  ctx.save();
+  ctx.translate(0, FOLD);
+  const h = H - FOLD;
+  const split = 1060;
+  ctx.fillStyle = "#FDF3E6";
+  ctx.fillRect(0, 0, split, h);
+  CONFETTI.forEach(([x, y, r, color]) => {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(x, H / 2);
-    ctx.lineTo(x + 50, H / 2);
-    ctx.stroke();
-  }
-
-  // Dédicace
-  let y = H / 2 + 135;
-  const line = (text, font, color, maxWidth) => {
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.fillText(text, W / 2, y, maxWidth);
-  };
-  line(card.recipient ? `Pour ${card.recipient}` : "Une soirée italienne t'attend", "700 82px Fraunces, serif", NAVY, 1300);
-  if (card.message) {
-    // Le message garde toute sa longueur : on réduit la taille plutôt que de le couper
-    let px = 60;
-    let lines;
-    for (; px >= 34; px -= 2) {
-      ctx.font = `400 ${px}px 'Caveat Brush', cursive`;
-      lines = wrap(ctx, card.message, 1240, 99);
-      if (lines.length * px * 1.2 <= 300) break;
-    }
-    y += 30;
-    ctx.fillStyle = NAVY;
-    lines.forEach((l) => {
-      y += px * 1.2;
-      ctx.fillText(l, W / 2, y, 1300);
-    });
-  }
-  y += 95;
-  line(card.design === "amore" ? `con amore, ${card.from}` : `De la part de ${card.from}`, "400 66px 'Caveat Brush', cursive", accent, 1300);
-
-  // Encadré : à quoi donne droit le bon, code et QR
-  const top = 1800;
-  ctx.setLineDash([16, 12]);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 4;
-  roundRect(ctx, 177, top, 1300, 330, 32);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  if (qr) ctx.drawImage(qr, 1180, top + 35, 260, 260);
-  ctx.textAlign = "left";
-  const left = (text, font, color, dy) => {
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.fillText(text, 230, top + dy, 900);
-  };
-  left(card.label, `700 40px ${BODY}`, NAVY, 78);
-  left(card.code, "700 58px Menlo, Consolas, monospace", accent, 160);
-  left(`Valeur ${euro(card.value)}, pour une seule soirée`, `500 32px ${BODY}`, NAVY, 222);
-  left(`À réserver avant le ${new Date(card.expiresAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}`, `500 32px ${BODY}`, NAVY, 272);
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   ctx.textAlign = "center";
-  y = 2190;
-  line("Scanne le QR code, choisis ta soirée, et le code se remplit à l'inscription. Selon les places disponibles.", `500 27px ${BODY}`, MUTED, 1420);
-  y = 2234;
-  line("Soirée plus chère : la différence se paie en ligne. Moins chère : le reste n'est ni rendu ni reporté.", `500 27px ${BODY}`, MUTED, 1420);
-  y = 2278;
-  line(`Conditions : ${new URL("/conditions", url).href.replace(/^https?:\/\//, "")}`, `500 27px ${BODY}`, MUTED, 1420);
+  const cx = split / 2;
+  const name = card.recipient ? `Pour ${card.recipient}` : "Pour toi";
+  const message =
+    card.message ||
+    (amore ? "Trois verres, trois lieux, une promenade à l'italienne." : "Une soirée italienne t'attend. Choisis ta date, on s'occupe du reste.");
+  const sign = amore ? `con amore, ${card.from}` : `De la part de ${card.from}`;
+  // Le message remplit la place disponible, sans jamais être coupé
+  let px = 92;
+  let lines = [];
+  for (; px > 34; px -= 2) {
+    ctx.font = `400 ${px}px 'Caveat Brush', cursive`;
+    lines = wrap(ctx, message, 840, 99);
+    if (lines.length * px * 1.16 <= 480) break;
+  }
+  const block = 105 + 45 + lines.length * px * 1.16 + 45 + 78;
+  let y = (h - block) / 2 + 85;
+  ctx.fillStyle = NAVY;
+  ctx.font = "700 100px Fraunces, serif";
+  ctx.fillText(name, cx, y, 860);
+  y += 65;
+  ctx.font = `400 ${px}px 'Caveat Brush', cursive`;
+  lines.forEach((l) => {
+    y += px * 1.16;
+    ctx.fillText(l, cx, y, 860);
+  });
+  y += 115;
+  ctx.fillStyle = accent;
+  ctx.font = "400 74px 'Caveat Brush', cursive";
+  ctx.fillText(sign, cx, y, 860);
+
+  // Le bon : panneau de couleur, comme le talon d'un billet
+  const pw = W - split;
+  const px0 = split + pw / 2;
+  ctx.fillStyle = panel;
+  ctx.fillRect(split, 0, pw, h);
+  ctx.fillStyle = "#FDF3E6";
+  for (let d = 24; d < h; d += 48) {
+    ctx.beginPath();
+    ctx.arc(split, d, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const text = (t, font, color, ty, max = 500) => {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(t, px0, ty, max);
+  };
+  const [title, who] = card.label.split(" — ");
+  text(title, "700 52px Fraunces, serif", "#FFFFFF", 112);
+  if (who) text(who, `500 34px ${BODY}`, "#FFFFFF", 162);
+  text(euro(card.value), "700 92px Fraunces, serif", "#FFC52B", 268);
+  ctx.fillStyle = "#FFFFFF";
+  roundRect(ctx, px0 - 180, 312, 360, 360, 26);
+  ctx.fill();
+  ctx.drawImage(qr, px0 - 162, 330, 324, 324);
+  text(card.code, "700 47px Menlo, Consolas, monospace", "#FFFFFF", 742);
+  text("Valable une fois, à réserver avant le", `500 28px ${BODY}`, "#FFFFFF", 800);
+  text(new Date(card.expiresAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), `700 34px ${BODY}`, "#FFFFFF", 844);
+  [
+    "Scanne le QR code et choisis ta soirée,",
+    "selon les places disponibles.",
+    "Plus chère : la différence se paie en ligne.",
+    "Moins chère : le reste n'est ni rendu ni reporté.",
+    new URL("/conditions", url).href.replace(/^https?:\/\//, "")
+  ].forEach((t, i) => text(t, `500 23px ${BODY}`, "rgba(255,255,255,0.88)", 916 + i * 34));
+  ctx.restore();
 }
 
 // PDF minimal : une page A4 contenant l'image JPEG de la page

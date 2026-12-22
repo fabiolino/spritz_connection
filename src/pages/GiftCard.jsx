@@ -99,6 +99,7 @@ export default function GiftCard() {
           <button style={button(true)} onClick={() => { rememberGiftCode(card.code); navigate("/"); }}>Choisir ma soirée</button>
           <button style={button(false)} onClick={share}>Envoyer ce cadeau</button>
           <button style={{ ...button(false), opacity: pdf ? 1 : 0.55 }} disabled={!pdf} onClick={() => saveGiftPdf(pdf)}>Imprimer le bon cadeau</button>
+          <p style={{ fontSize: 12.5, lineHeight: 1.45, color: colors.muted, margin: "8px 0 0", textAlign: "center" }}>Une feuille A4, en couleur, à plier en deux.</p>
           <p style={{ fontSize: 13, lineHeight: 1.5, color: colors.muted, marginTop: 14 }}>
             Choisis une soirée payante : le code se remplit tout seul à l'inscription. Valable pour une seule soirée, selon les places disponibles.
           </p>

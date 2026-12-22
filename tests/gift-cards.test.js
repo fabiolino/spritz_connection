@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { giftProduct, normalizeGiftCode, splitWithGift } from "../src/lib/giftCatalog.js";
-import { giftProblem, newGiftCode, expiryFrom, buildGiftEmail, HOLD_MINUTES, CHECKOUT_MINUTES } from "../api/_giftcards.js";
+import { buyGiftCard, giftProblem, newGiftCode, expiryFrom, buildGiftEmail, HOLD_MINUTES, CHECKOUT_MINUTES } from "../api/_giftcards.js";
 
 test("prix calculés par le serveur, choix invalides refusés", () => {
   assert.equal(giftProduct("aperitivo", 2).value, 30);
@@ -35,4 +35,9 @@ test("le paiement expire avant le blocage de la carte", () => assert.ok(CHECKOUT
 test("email : contenu saisi échappé", () => {
   const m = buildGiftEmail({ id: "i", code: "REGALO-AAAA-BBBB", label: "A", value: 30, design: "spritz", buyer_name: "<b>Eve", recipient_name: "<i>", expires_at: expiryFrom(), paid_at: new Date().toISOString() });
   assert.ok(!m.html.includes("<b>Eve") && !m.html.includes("<i>"));
+});
+test("édition Saint-Valentin : 25 € par personne, refusée tant que la vente est fermée", async () => {
+  assert.equal(giftProduct("amore", 2).value, 50);
+  const r = await buyGiftCard(null, { formula: "amore", people: 2, buyerName: "a", buyerEmail: "a@b.fr", accepted: true });
+  assert.equal(r.status, 400);
 });

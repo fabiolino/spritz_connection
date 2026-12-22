@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { colors, fonts } from "../lib/theme";
 import { GIFT_NAME, giftDesign } from "../lib/giftCatalog";
+import { giftPdf, saveGiftPdf } from "../lib/giftPrint";
 import { rememberGiftCode } from "../components/GiftCodeField.jsx";
 
 const euro = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
@@ -12,6 +13,15 @@ export default function GiftCard() {
   const [card, setCard] = useState(null);
   const [error, setError] = useState("");
   const [tries, setTries] = useState(0);
+  const [pdf, setPdf] = useState(null);
+
+  // Page à imprimer préparée d'avance : le partage sur téléphone doit suivre le toucher sans attendre
+  useEffect(() => {
+    if (!card?.paid || card.problem) return;
+    let gone = false;
+    giftPdf(card, window.location.href).then((f) => !gone && setPdf(f)).catch((e) => console.error("PDF du bon cadeau :", e));
+    return () => { gone = true; };
+  }, [card]);
 
   // Au retour de SumUp, la confirmation peut prendre quelques secondes
   useEffect(() => {
@@ -69,7 +79,9 @@ export default function GiftCard() {
           <h1 style={{ fontFamily: fonts.display, fontSize: 22, color: colors.navy, margin: "0 0 6px" }}>
             {card.recipient ? `Pour ${card.recipient}` : "Une soirée italienne t'attend"}
           </h1>
-          <p style={{ margin: "0 0 10px", color: colors.muted, fontSize: 14 }}>De la part de {card.from}</p>
+          {card.design === "amore"
+            ? <p style={{ margin: "0 0 10px", color: "#C62A1E", fontSize: 26, lineHeight: 1.1, fontFamily: "'Caveat Brush', cursive" }}>con amore, {card.from}</p>
+            : <p style={{ margin: "0 0 10px", color: colors.muted, fontSize: 14 }}>De la part de {card.from}</p>}
           {card.message && <p style={{ fontSize: 15.5, lineHeight: 1.5, margin: "0 0 14px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>« {card.message} »</p>}
           <div style={{ border: `2px dashed ${colors.border}`, borderRadius: 14, padding: 14 }}>
             <strong style={{ fontSize: 14.5 }}>{card.label}</strong>
@@ -86,6 +98,7 @@ export default function GiftCard() {
         <>
           <button style={button(true)} onClick={() => { rememberGiftCode(card.code); navigate("/"); }}>Choisir ma soirée</button>
           <button style={button(false)} onClick={share}>Envoyer ce cadeau</button>
+          <button style={{ ...button(false), opacity: pdf ? 1 : 0.55 }} disabled={!pdf} onClick={() => saveGiftPdf(pdf)}>Imprimer le bon cadeau</button>
           <p style={{ fontSize: 13, lineHeight: 1.5, color: colors.muted, marginTop: 14 }}>
             Choisis une soirée payante : le code se remplit tout seul à l'inscription. Valable pour une seule soirée, selon les places disponibles.
           </p>

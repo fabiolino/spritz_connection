@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Lock } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
 import { colors, fonts } from "../lib/theme";
-import { GIFT_DESIGNS, GIFT_FORMULAS, GIFT_NAME, giftProduct } from "../lib/giftCatalog";
+import { GIFT_AMORE, giftDesign, GIFT_DESIGNS, GIFT_FORMULAS, GIFT_NAME, giftProduct } from "../lib/giftCatalog";
 
 const euro = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
 const input = { width: "100%", boxSizing: "border-box", border: `1px solid ${colors.border}`, borderRadius: 12, padding: "11px 12px", fontSize: 16, fontFamily: "inherit", color: colors.ink, background: "#fff", marginTop: 5 };
@@ -21,9 +21,14 @@ const choice = (on) => ({
 export default function GiftBuy() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
-  const [design, setDesign] = useState(GIFT_DESIGNS[0].id);
+  const [params] = useSearchParams();
+  const amore = params.get("edition") === "amore";
+  const closed = amore && !GIFT_AMORE.open;
+  const [chosenDesign, setDesign] = useState(GIFT_DESIGNS[0].id);
+  const design = amore ? "amore" : chosenDesign;
   const [people, setPeople] = useState(2);
-  const [formula, setFormula] = useState(GIFT_FORMULAS[0].id);
+  const [chosenFormula, setFormula] = useState(GIFT_FORMULAS[0].id);
+  const formula = amore ? GIFT_AMORE.id : chosenFormula;
   const [form, setForm] = useState({ buyerName: "", buyerEmail: "", recipientName: "", message: "" });
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,16 +69,18 @@ export default function GiftBuy() {
         </button>
         <h1 style={{ fontFamily: fonts.display, fontSize: 24, margin: 0, color: colors.navy }}>{GIFT_NAME}<span style={{ display: "block", fontFamily: fonts.body, fontSize: 13.5, fontWeight: 600, color: colors.muted, marginTop: 2 }}>Bon cadeau</span></h1>
       </div>
-      <img src={GIFT_DESIGNS.find((d) => d.id === design).src} alt={`${GIFT_NAME}, bon cadeau`} style={{ display: "block", width: "100%", borderRadius: 18 }} />
-      <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+      <img src={giftDesign(design).src} alt={`${GIFT_NAME}, bon cadeau`} style={{ display: "block", width: "100%", borderRadius: 18 }} />
+      {!amore && <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
         {GIFT_DESIGNS.map((d) => (
           <button key={d.id} type="button" aria-pressed={design === d.id} onClick={() => setDesign(d.id)} style={{ ...choice(design === d.id), flex: 1, padding: 10, fontSize: 13.5, fontWeight: 700 }}>
             {d.label}
           </button>
         ))}
-      </div>
+      </div>}
       <p style={{ fontSize: 14.5, lineHeight: 1.55, margin: "16px 0 0" }}>
-        Offre une soirée italienne à Paris. La personne choisit sa date quand elle veut, pendant 12 mois.
+        {amore
+          ? "Offre une tournée de l'amour à l'italienne : on se promène d'un lieu à l'autre, un verre à chaque étape, et on s'arrête dîner où l'on veut."
+          : "Offre une soirée italienne à Paris. La personne choisit sa date quand elle veut, pendant 12 mois."}
       </p>
 
       <h2 style={h2}>Pour combien de personnes ?</h2>
@@ -84,11 +91,11 @@ export default function GiftBuy() {
       </div>
 
       <h2 style={h2}>Quelle valeur ?</h2>
-      {GIFT_FORMULAS.map((f) => (
+      {(amore ? [GIFT_AMORE] : GIFT_FORMULAS).map((f) => (
         <button key={f.id} type="button" aria-pressed={formula === f.id} onClick={() => setFormula(f.id)} style={{ ...choice(formula === f.id), display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", gap: 12, textAlign: "left", padding: "12px 14px", marginBottom: 8 }}>
           <span>
             <strong style={{ display: "block", fontSize: 14.5 }}>{f.label}</strong>
-            <span style={{ fontSize: 12.5, color: colors.muted, lineHeight: 1.4 }}>{f.detail}{people === 2 ? ", par personne" : ""}</span>
+            <span style={{ fontSize: 12.5, color: colors.muted, lineHeight: 1.4 }}>{f.detail}{people === 2 && !amore ? ", par personne" : ""}</span>
           </span>
           <strong style={{ color: colors.orangeDark, whiteSpace: "nowrap" }}>{euro(f.unit * people)}</strong>
         </button>
@@ -120,8 +127,8 @@ export default function GiftBuy() {
         <span>J'accepte les <Link to="/conditions#cadeau" target="_blank" style={{ color: colors.orangeDark }}>conditions des bons cadeaux</Link>.</span>
       </label>
       {error && <p role="alert" style={{ color: colors.red, fontSize: 13.5 }}>{error}</p>}
-      <button type="submit" disabled={busy} style={{ width: "100%", background: colors.orange, color: "#fff", border: "none", borderRadius: 14, padding: 15, fontWeight: 700, fontSize: 16, cursor: "pointer" }}>
-        <Lock size={15} style={{ verticalAlign: -2 }} /> {busy ? "Un instant…" : `Payer ${euro(product.value)}`}
+      <button type="submit" disabled={busy || closed} style={{ width: "100%", background: colors.orange, color: "#fff", border: "none", borderRadius: 14, padding: 15, fontWeight: 700, fontSize: 16, cursor: "pointer", opacity: closed ? 0.55 : 1 }}>
+        <Lock size={15} style={{ verticalAlign: -2 }} /> {closed ? "Bientôt en vente" : busy ? "Un instant…" : `Payer ${euro(product.value)}`}
       </button>
     </form>
   );

@@ -13,13 +13,25 @@ export const GIFT_FORMULAS = [
   { id: "completo", label: "Aperitivo Completo", detail: "La valeur d'un buffet à volonté + 1 spritz + 1 dessert", unit: 22 }
 ];
 
+// Édition Saint-Valentin : la soirée « Amore all'italiana » (dimanche 14 février 2027).
+// open: false tant que les trois lieux ne sont pas confirmés — la page se prévisualise avec
+// /cadeau?edition=amore, mais ni l'app ni le serveur n'acceptent d'achat.
+export const GIFT_AMORE = {
+  id: "amore",
+  label: "Amore all'italiana",
+  detail: "3 verres dans 3 lieux italiens du 9e, à deux pas les uns des autres. Dimanche 14 février, de 17h à 21h, par personne",
+  unit: 25,
+  open: false
+};
+
 export const GIFT_DESIGNS = [
   { id: "spritz", label: "Spritz", src: "/cadeaux/spritz.jpg" },
   { id: "planche", label: "Gastronomie", src: "/cadeaux/planche.jpg" }
 ];
+const AMORE_DESIGN = { id: "amore", label: "Saint-Valentin", src: "/cadeaux/amore.jpg" };
 
 export function giftProduct(formulaId, people) {
-  const formula = GIFT_FORMULAS.find((f) => f.id === formulaId);
+  const formula = [...GIFT_FORMULAS, GIFT_AMORE].find((f) => f.id === formulaId);
   const n = Number(people);
   if (!formula || (n !== 1 && n !== 2)) return null;
   return {
@@ -31,7 +43,7 @@ export function giftProduct(formulaId, people) {
 }
 
 export function giftDesign(id) {
-  return GIFT_DESIGNS.find((d) => d.id === id) || GIFT_DESIGNS[0];
+  return [...GIFT_DESIGNS, AMORE_DESIGN].find((d) => d.id === id) || GIFT_DESIGNS[0];
 }
 
 // Code tapé par l'invité : on tolère minuscules, espaces et tirets manquants

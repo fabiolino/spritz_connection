@@ -45,7 +45,7 @@ export async function qrImage(text) {
   return loadImage(url);
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+export function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -63,7 +63,7 @@ function drawCover(ctx, img, x, y, w, h) {
 }
 
 // Coupe un texte en lignes qui tiennent dans maxWidth (au plus maxLines, avec « … »)
-function wrap(ctx, text, maxWidth, maxLines) {
+export function wrap(ctx, text, maxWidth, maxLines) {
   const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   const lines = [];
   let line = "";

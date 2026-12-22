@@ -14,7 +14,7 @@ import { randomInt } from "node:crypto";
 import { sendViaBrevo } from "./_email.js";
 import { notifyEmail } from "./_notify.js";
 import { sumupCredentials } from "./_registration.js";
-import { GIFT_NAME, GIFT_VALIDITY_MONTHS, giftProduct, giftDesign, normalizeGiftCode } from "../src/lib/giftCatalog.js";
+import { GIFT_AMORE, GIFT_NAME, GIFT_VALIDITY_MONTHS, giftProduct, giftDesign, normalizeGiftCode } from "../src/lib/giftCatalog.js";
 
 export const HOLD_MINUTES = 35;
 export const CHECKOUT_MINUTES = 30;
@@ -71,6 +71,9 @@ async function sumupCheckout(apiKey, id, method = "GET") {
 export async function buyGiftCard(db, body) {
   const product = giftProduct(body.formula, body.people);
   if (!product) return { status: 400, error: "Choisis une formule et un nombre de personnes." };
+  if (product.product === GIFT_AMORE.id && !GIFT_AMORE.open) {
+    return { status: 400, error: "L'édition Saint-Valentin n'est pas encore en vente." };
+  }
   const buyerName = String(body.buyerName || "").trim().slice(0, 80);
   const buyerEmail = String(body.buyerEmail || "").trim().toLowerCase().slice(0, 120);
   if (!buyerName) return { status: 400, error: "Indique ton prénom et ton nom." };
@@ -81,7 +84,7 @@ export async function buyGiftCard(db, body) {
 
   const row = {
     ...product,
-    design: giftDesign(body.design).id,
+    design: product.product === GIFT_AMORE.id ? "amore" : giftDesign(body.design === "amore" ? null : body.design).id,
     buyer_name: buyerName,
     buyer_email: buyerEmail,
     recipient_name: String(body.recipientName || "").trim().slice(0, 80) || null,
@@ -167,6 +170,7 @@ export function buildGiftEmail(card) {
 <div style="font-family:Menlo,Consolas,monospace;font-size:21px;font-weight:700;letter-spacing:2px;margin:8px 0">${esc(card.code)}</div>
 <div style="font-size:13px;color:#5C6B7A">Valeur ${euro(card.value)} · valable jusqu'au ${esc(day(card.expires_at))}</div></div>
 <div style="text-align:center">${btn(url, "Voir le cadeau", true)}<br>${btn(share, "L'envoyer par WhatsApp", false)}</div>
+<p style="margin:12px 0 6px"><strong>À offrir en main propre ?</strong> La page du cadeau propose une version à imprimer, avec le prénom et ton message.</p>
 <p style="margin:12px 0 6px"><strong>Comment l'utiliser ?</strong> Il suffit de choisir une soirée payante dans l'app, puis de saisir le code au moment de l'inscription. Selon les places disponibles.</p>
 <p style="margin:0 0 6px;font-size:13px;color:#5C6B7A">Le bon vaut pour une seule soirée. Si la soirée coûte plus cher, la différence se règle en ligne ; si elle coûte moins, le reste n'est ni rendu ni reporté.</p>
 <p style="margin:0;font-size:13px;color:#5C6B7A">Tu peux changer d'avis pendant 14 jours tant que le bon n'a pas été utilisé : réponds simplement à ce message. <a href="${appUrl()}/conditions#cadeau" style="color:#5C6B7A">Conditions des bons cadeaux</a></p>
@@ -179,7 +183,7 @@ export function buildGiftEmail(card) {
     `Bon cadeau : ${card.label}`,
     `Code : ${card.code}`,
     `Valable jusqu'au ${day(card.expires_at)}, pour une seule soirée.`,
-    `Voir et partager le bon : ${url}`,
+    `Voir, partager ou imprimer le bon : ${url}`,
     "Pour l'utiliser : choisir une soirée payante dans l'app et saisir le code à l'inscription. Si la soirée coûte plus cher, la différence se règle en ligne ; si elle coûte moins, le reste n'est ni rendu ni reporté.",
     `Rétractation possible pendant 14 jours si le bon n'a pas été utilisé. Conditions : ${appUrl()}/conditions#cadeau`
   ].join("\n");

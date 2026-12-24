@@ -4,6 +4,7 @@ import { Calendar, MapPin, Ticket, ArrowRight, Wine, UtensilsCrossed, Music } fr
 import { supabase } from "../lib/supabaseClient";
 import { colors, fonts } from "../lib/theme";
 import { useCategories } from "../lib/CategoriesContext";
+import { isFormulaEvent, cheapestFormulaPrice, cheapestFormulaOnsitePrice } from "../lib/pricing";
 
 // Page publique « Nos soirées » : la liste des prochaines soirées ouvertes à tous,
 // avec un accès direct à la réservation. Pas besoin d'être connecté pour la consulter.
@@ -43,6 +44,11 @@ function formatDate(iso) {
 
 function priceText(e) {
   if (e.is_free) return "Gratuit";
+  if (isFormulaEvent(e, e.event_options)) {
+    const from = cheapestFormulaPrice(e.event_options);
+    const onsiteFrom = cheapestFormulaOnsitePrice(e.event_options);
+    return onsiteFrom > from ? `Dès ${formatEuro(from)} en prévente · dès ${formatEuro(onsiteFrom)} sur place` : `Dès ${formatEuro(from)}`;
+  }
   const pre = Number(e.price_member);
   const onsite = Number(e.price_nonmember);
   if (pre > 0 && onsite > 0 && pre !== onsite) return `${formatEuro(pre)} en prévente · ${formatEuro(onsite)} sur place`;
@@ -128,7 +134,7 @@ export default function Soirees({ series }) {
       now.setHours(now.getHours() - 3); // une soirée en cours reste visible
       const { data, error } = await supabase
         .from("events")
-        .select("*")
+        .select("*, event_options(price, onsite_price)")
         .eq("approved", true)
         .gte("event_date", now.toISOString())
         .order("event_date", { ascending: true });

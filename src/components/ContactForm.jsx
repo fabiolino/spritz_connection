@@ -27,7 +27,7 @@ const input = {
 };
 const label = { display: "block", fontSize: 12.5, fontWeight: 700, color: colors.navy, margin: "12px 0 5px" };
 
-export default function ContactForm({ eventId, source, submitLabel, consentText, onDone }) {
+export default function ContactForm({ eventId, source, submitLabel, consentText, consentOptional = false, onDone }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -39,7 +39,7 @@ export default function ContactForm({ eventId, source, submitLabel, consentText,
   async function submit(e) {
     e.preventDefault();
     setError("");
-    if (!consent) {
+    if (!consent && !consentOptional) {
       setError("Coche la case pour recevoir nos messages.");
       return;
     }

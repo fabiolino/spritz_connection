@@ -98,13 +98,14 @@ export default function EventPhotos() {
               : "Sois le premier ou la première à partager tes photos !"}
           </div>
           <p style={{ fontSize: 14, lineHeight: 1.5, margin: "0 0 16px" }}>
-            Laisse ton prénom et ton email pour voir les photos et vidéos de la soirée, et <strong>déposer les tiennes</strong>. Tu recevras aussi les invitations à nos prochaines soirées, en avant-première.
+            Laisse ton prénom et ton email pour voir les photos et vidéos de la soirée, et <strong>déposer les tiennes</strong>.{event.private ? "" : " Tu recevras aussi les invitations à nos prochaines soirées, en avant-première."}
           </p>
           <ContactForm
             eventId={id}
             source="photos"
             submitLabel="Voir et déposer mes photos"
-            consentText="J'accepte de recevoir par email les photos et les invitations aux prochaines soirées Spritz Connection."
+            consentOptional={event.private}
+            consentText={event.private ? "Je veux recevoir les soirées Spritz Connection (facultatif)." : "J'accepte de recevoir par email les photos et les invitations aux prochaines soirées Spritz Connection."}
             onDone={(d) => {
               remember(id);
               if (d.email) rememberIdentity(d.email, d.firstName || "");

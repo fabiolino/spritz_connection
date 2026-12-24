@@ -18,6 +18,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { addToSpritzList, checkUnsubscribeSignature, unsubscribe } from "./_brevo.js";
+import { privateOnlyEmails } from "./_newsletter.js";
 import { buildIcs } from "./_calendar.js";
 import { joinWaitlist } from "./_waitlist.js";
 import { rateEvent } from "./_ratings.js";
@@ -380,6 +381,8 @@ export default async function handler(req, res) {
       const { data: userData } = jwt ? await supabaseAdmin.auth.getUser(jwt) : { data: null };
       const user = userData?.user;
       if (!user?.email) return res.status(401).json({ error: "Non connecté" });
+      // Connu seulement par une soirée privée, sans avoir coché la case : pas d'ajout
+      if ((await privateOnlyEmails(supabaseAdmin)).has(user.email.toLowerCase())) return res.status(200).json({ ok: false });
       const { data: profile } = await supabaseAdmin.from("profiles").select("name").eq("id", user.id).maybeSingle();
       const ok = await addToSpritzList(supabaseAdmin, { email: user.email, name: profile?.name });
       return res.status(200).json({ ok });

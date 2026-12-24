@@ -37,6 +37,7 @@ const SECTIONS = [
       "Gérer ton compte, tes réservations, tes billets et l'entrée aux soirées. Quand tu t'inscris à une soirée avec ton email, un compte Spritz Connection est créé automatiquement avec cette adresse, pour te faire connaître toute la programmation de nos soirées tout au long de l'année et retrouver tes billets. Tu peux te désinscrire de nos informations en un clic et supprimer ce compte à tout moment.",
       "T'envoyer les emails liés à tes réservations : confirmation, rappels, changement, liste d'attente, remerciement.",
       "Si tu t'es inscrit·e à la newsletter : t'informer des nouvelles soirées et des nouveautés de l'app (désinscription en un clic dans chaque email).",
+      "Si tu es invité·e à une soirée privée : ton email sert à cette soirée (billet, rappels, photos). Tu ne reçois nos prochaines soirées que si tu coches la case prévue, et cet accord est enregistré avec sa date.",
       "Si tu nous as laissé ton email via le QR code des tables ou la page des photos d'une soirée : t'envoyer les photos, le message de remerciement et les invitations aux prochaines soirées (désinscription en un clic dans chaque email).",
       "Si tu achètes un bon cadeau : te l'envoyer par email et permettre son utilisation (ton nom, ton email, le prénom du bénéficiaire et ton message, si tu les indiques). Ton prénom et ton message sont visibles sur le bon.",
       "Transmettre au lieu qui accueille la soirée la liste des participants (prénom, nom, nombre de places) pour préparer l'accueil.",

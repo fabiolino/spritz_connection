@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
 import { notifyRegistration } from "./_notify.js";
 import { addManyToSpritzList, unsubscribe } from "./_brevo.js";
+import { privateOnlyEmails } from "./_newsletter.js";
 import { geocodeAddress } from "./_geocode.js";
 import { ingest, listLinks, setLink, processPending } from "./_external.js";
 import { notifyWaitlist, waitlistFor } from "./_waitlist.js";
@@ -464,7 +465,9 @@ export default async function handler(req, res) {
         ...(guests || []).map((g) => ({ email: g.guest_email, name: g.guest_name }))
       ];
       try {
-        const result = await addManyToSpritzList(supabaseAdmin, contacts);
+        const excluded = await privateOnlyEmails(supabaseAdmin);
+        const allowed = contacts.filter((c) => !excluded.has(String(c.email || "").trim().toLowerCase()));
+        const result = await addManyToSpritzList(supabaseAdmin, allowed);
         return res.status(200).json({ ok: true, ...result });
       } catch (err) {
         return res.status(502).json({ error: String(err.message || err) });

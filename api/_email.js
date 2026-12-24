@@ -86,6 +86,9 @@ function firstTimeHtml() {
   </div></td></tr>`;
 }
 
+// Soirée privée : l'invité n'a pas demandé nos actualités, ses emails ne parlent que de sa soirée
+const isPrivate = (event) => event?.visibility === "private";
+
 // Contenu de l'email pour une inscription
 export function buildTicketEmail({ reg, event, options, recipientName, hasAccount, recipientEmail, payerName, venueName, firstTime = false, newAccount = false }) {
   const quantity = reg.quantity || 1;
@@ -168,16 +171,16 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   </td></tr>
   <tr><td style="padding:22px 22px 6px">
     <div style="background:${CREAM};border-radius:14px;padding:16px">
-      <div style="font-size:16px;font-weight:700;margin-bottom:6px">📲 Ne rate aucune soirée</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">📲 ${isPrivate(event) ? "Ta soirée dans l'app" : "Ne rate aucune soirée"}</div>
       <div style="font-size:14px;line-height:1.55;color:${INK}">
-        Installe l'app Spritz Connection pour être au courant de tous nos événements, retrouver tes billets et recevoir les infos de dernière minute.
+        ${isPrivate(event) ? "Installe l'app Spritz Connection pour retrouver ton billet, le chat et les photos de la soirée." : "Installe l'app Spritz Connection pour être au courant de tous nos événements, retrouver tes billets et recevoir les infos de dernière minute."}
         ${hasAccount ? "" : " Crée ton compte en 10 secondes (juste ton email) pour recevoir les notifications."}
       </div>
       ${newAccount ? `<div style="font-size:14px;line-height:1.55;color:${INK};margin-top:10px">
-        🎟️ <strong>Ton compte Spritz Connection est prêt</strong>, avec cette adresse email : il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tes billets. Pour t'y connecter, il suffit de ton email : tu reçois un code à 6 chiffres, sans mot de passe.
+        🎟️ <strong>Ton compte Spritz Connection est prêt</strong>, avec cette adresse email : il te permet de ${isPrivate(event) ? "" : "connaître toute la programmation de nos soirées tout au long de l'année et de "}retrouver tes billets. Pour t'y connecter, il suffit de ton email : tu reçois un code à 6 chiffres, sans mot de passe.
       </div>
       <div style="font-size:12.5px;line-height:1.5;color:${MUTED};margin-top:6px">
-        Tu ne souhaites plus recevoir nos informations ? Tu peux te désinscrire en un clic, et supprimer ton compte à tout moment depuis « Mon compte » dans l'app, ou en répondant simplement à ce message.
+        ${isPrivate(event) ? "Tu peux supprimer ton compte" : "Tu ne souhaites plus recevoir nos informations ? Tu peux te désinscrire en un clic, et supprimer ton compte"} à tout moment depuis « Mon compte » dans l'app, ou en répondant simplement à ce message.
       </div>` : ""}
       <div style="font-size:13px;line-height:1.5;color:${MUTED};margin-top:8px">
         <strong>iPhone :</strong> ouvre le lien dans Safari, touche « Partager » puis « Sur l'écran d'accueil ».<br>
@@ -189,7 +192,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
     Garde cet email : il vaut billet. Le billet peut être cédé à un tiers ou reporté une seule fois, sous les conditions indiquées sur <a href="${appUrl()}/conditions" style="color:${MUTED}">notre page de conditions de réservation</a>.<br>${whatsappLineHtml()} ou réponds simplement à ce message.<br>A presto ! — Fabio, Spritz Connection
     ${
-      recipientEmail
+      recipientEmail && !isPrivate(event)
         ? `<br><br>Tu reçois aussi nos prochaines soirées par email. <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">Se désinscrire</a>`
         : ""
     }
@@ -220,10 +223,11 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
     toPay && event.sumup_link ? `Payer : ${event.sumup_link}` : "",
     `Ton billet : ${ticketUrl}`,
     "",
-    `Installe l'app pour être au courant de tous nos événements : ${appUrl()}`,
-    newAccount ? "Ton compte Spritz Connection est prêt, avec cette adresse email : il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tes billets. Connexion avec ton email (code à 6 chiffres, sans mot de passe). Tu peux te désinscrire ou supprimer ton compte à tout moment depuis « Mon compte », ou en répondant à ce message." : "",
+    `${isPrivate(event) ? "Installe l'app pour retrouver ton billet, le chat et les photos de la soirée" : "Installe l'app pour être au courant de tous nos événements"} : ${appUrl()}`,
+    newAccount && isPrivate(event) ? "Ton compte Spritz Connection est prêt, avec cette adresse email, pour retrouver tes billets. Connexion avec ton email (code à 6 chiffres, sans mot de passe). Tu peux le supprimer à tout moment depuis « Mon compte »." : "",
+    newAccount && !isPrivate(event) ? "Ton compte Spritz Connection est prêt, avec cette adresse email : il te permet de connaître toute la programmation de nos soirées tout au long de l'année et de retrouver tes billets. Connexion avec ton email (code à 6 chiffres, sans mot de passe). Tu peux te désinscrire ou supprimer ton compte à tout moment depuis « Mon compte », ou en répondant à ce message." : "",
     WHATSAPP_TEXT,
-    recipientEmail ? `\nSe désinscrire de nos actualités : ${unsubscribeUrl(recipientEmail)}` : ""
+    recipientEmail && !isPrivate(event) ? `\nSe désinscrire de nos actualités : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
     .filter(Boolean)
     .join("\n");
@@ -331,7 +335,7 @@ export async function sendRegistrationEmail(supabaseAdmin, registrationId, { for
 
     const { data: event } = await supabaseAdmin
       .from("events")
-      .select("id, title, event_date, address, sumup_link, venue_id, seats")
+      .select("id, title, event_date, address, sumup_link, venue_id, seats, visibility")
       .eq("id", reg.event_id)
       .maybeSingle();
     if (!event) {
@@ -352,8 +356,9 @@ export async function sendRegistrationEmail(supabaseAdmin, registrationId, { for
       if (venue?.sumup_account) venueName = venue.name;
     }
 
-    // Ajout automatique à la liste Brevo « Spritz Connection » (sauf si la personne s'est désinscrite)
-    await addToSpritzList(supabaseAdmin, { email: to, name });
+    // Ajout automatique à la liste Brevo « Spritz Connection » (sauf si la personne s'est désinscrite).
+    // Soirée privée : jamais d'office, seulement par la case du formulaire (voir _newsletter.js)
+    if (!isPrivate(event)) await addToSpritzList(supabaseAdmin, { email: to, name });
 
     let firstTime = false;
     try {
@@ -457,7 +462,7 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
     ${qrBlockHtml(reg, "QR code à présenter à l'entrée")}
   </td></tr>
   <tr><td align="center" style="padding:16px 22px 4px">${button(ticketUrl, "Voir mon billet")}</td></tr>
-  ${inviteFriendsHtml(event, refCode, {
+  ${isPrivate(event) ? "" : inviteFriendsHtml(event, refCode, {
     title: "👯 Viens avec tes amis !",
     intro: "Une soirée, c'est encore mieux à plusieurs. Il reste des places : envoie-leur le lien, ils s'inscrivent en deux minutes."
   })}
@@ -478,7 +483,7 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
     `Code à présenter : ${reg.ticket_code}`,
     `Ton billet : ${ticketUrl}`,
     "",
-    inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
+    isPrivate(event) ? "" : inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
     WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
@@ -503,6 +508,10 @@ function ratingStarsHtml(registrationId) {
 }
 
 export function buildThanksEmail({ event, recipientName, hasAccount, recipientEmail, nextEvents, nextSameType, registrationId, refCode, photoCount = 0, fromContact = false }) {
+  if (isPrivate(event)) {
+    nextEvents = [];
+    nextSameType = null;
+  }
   const photosUrl = `${appUrl()}/photos/${event.id}`;
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
   const subject = `Merci d'être venu·e — ${event.title}`;
@@ -538,7 +547,7 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
   <tr><td style="padding:14px 22px 0">
     <div style="border:2px solid ${ORANGE};border-radius:14px;padding:16px;text-align:center">
       <div style="font-size:16px;font-weight:700;margin-bottom:6px">📱 Suis-nous sur Instagram</div>
-      <div style="font-size:14px;line-height:1.55;margin-bottom:12px">Abonne-toi à @spritz_connection : photos des soirées, prochaines dates et petits concours.</div>
+      <div style="font-size:14px;line-height:1.55;margin-bottom:12px">Abonne-toi à @spritz_connection : photos des soirées${isPrivate(event) ? "" : ", prochaines dates"} et petits concours.</div>
       ${button(INSTAGRAM_URL, "Suivre @spritz_connection", false)}
     </div>
   </td></tr>
@@ -547,13 +556,13 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
         title: "🧡 Tu as passé une bonne soirée ? Parles-en à tes amis !",
         intro: `La prochaine, c'est <strong>${esc(nextSameType.title)}</strong> — ${esc(parisDate(nextSameType.event_date))}${nextSameType.address ? `<br>📍 ${esc(nextSameType.address)}` : ""}. Viens avec eux !`
       }) + `<tr><td align="center" style="padding:10px 22px 0">${button(`${appUrl()}/event/${nextSameType.id}`, "Réserver ma place", false)}</td></tr>`
-    : `<tr><td style="padding:16px 22px 0;font-size:15px;line-height:1.6"><strong>🧡 Tu as passé une bonne soirée ?</strong> Parles-en à tes amis et venez ensemble la prochaine fois !</td></tr>`}
+    : isPrivate(event) ? "" : `<tr><td style="padding:16px 22px 0;font-size:15px;line-height:1.6"><strong>🧡 Tu as passé une bonne soirée ?</strong> Parles-en à tes amis et venez ensemble la prochaine fois !</td></tr>`}
   ${nextEventsHtml(nextEvents)}
   <tr><td style="padding:18px 22px 6px">
     <div style="background:${CREAM};border-radius:14px;padding:16px">
-      <div style="font-size:16px;font-weight:700;margin-bottom:6px">📲 Ne rate aucune soirée</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">📲 ${isPrivate(event) ? "La soirée continue dans l'app" : "Ne rate aucune soirée"}</div>
       <div style="font-size:14px;line-height:1.55">
-        Installe l'app Spritz Connection pour connaître tous nos prochains événements, retrouver tes billets et gagner des entrées avec le parrainage.
+        ${isPrivate(event) ? "Installe l'app Spritz Connection pour retrouver les photos et le chat de la soirée." : "Installe l'app Spritz Connection pour connaître tous nos prochains événements, retrouver tes billets et gagner des entrées avec le parrainage."}
         ${hasAccount ? "" : " Crée ton compte en 10 secondes (juste ton email)."}
       </div>
       <div style="font-size:13px;line-height:1.5;color:${MUTED};margin-top:8px">
@@ -577,15 +586,15 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
     `La soirée t'a plu ? Un avis Google nous aiderait énormément (30 secondes) : ${GOOGLE_REVIEW_URL}`,
     `Dépose tes photos et vidéos de la soirée : ${photosUrl}`,
     ...(registrationId ? [`Ta note de la soirée : ${appUrl()}/note/${registrationId}`] : []),
-    `Retrouve les photos de la soirée et nos prochaines dates sur Instagram, abonne-toi : ${INSTAGRAM_URL}`,
+    `${isPrivate(event) ? "Suis-nous sur Instagram" : "Retrouve les photos de la soirée et nos prochaines dates sur Instagram, abonne-toi"} : ${INSTAGRAM_URL}`,
     "",
     nextSameType
       ? `Tu as passé une bonne soirée ? Parles-en à tes amis ! La prochaine : ${nextSameType.title} — ${parisDate(nextSameType.event_date)} : ${eventShareUrl(nextSameType, refCode)}`
-      : "Tu as passé une bonne soirée ? Parles-en à tes amis et venez ensemble la prochaine fois !",
+      : isPrivate(event) ? "" : "Tu as passé une bonne soirée ? Parles-en à tes amis et venez ensemble la prochaine fois !",
     "",
     nextEventsText(nextEvents),
     "",
-    `Installe l'app pour connaître nos prochains événements : ${appUrl()}`,
+    `${isPrivate(event) ? "Installe l'app pour retrouver les photos et le chat de la soirée" : "Installe l'app pour connaître nos prochains événements"} : ${appUrl()}`,
     WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire : ${unsubscribeUrl(recipientEmail)}` : ""
   ]
@@ -643,7 +652,7 @@ export function buildDayOfEmail({ reg, event, recipientName, recipientEmail, fir
     `Code à présenter : ${reg.ticket_code}`,
     `Ton billet : ${ticketUrl}`,
     "",
-    inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
+    isPrivate(event) ? "" : inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
     WHATSAPP_TEXT,
     recipientEmail ? `\nSe désinscrire : ${unsubscribeUrl(recipientEmail)}` : ""
   ]

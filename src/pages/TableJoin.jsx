@@ -44,14 +44,14 @@ export default function TableJoin() {
         <div style={card}>
           <div style={{ fontWeight: 800, color: colors.navy, marginBottom: 6 }}>Gagne ton entrée pour la prochaine soirée 🎁</div>
           <p style={{ fontSize: 14, lineHeight: 1.5, margin: "0 0 16px" }}>
-            Laisse ton prénom et ton email : tu participes au tirage au sort de ce soir. Demain, tu reçois aussi les photos de la soirée, puis nos prochaines
-            soirées en avant-première.
+            Laisse ton prénom et ton email : tu participes au tirage au sort de ce soir. Demain, tu reçois aussi les photos de la soirée{event?.private ? "." : ", puis nos prochaines soirées en avant-première."}
           </p>
           <ContactForm
             eventId={id}
             source="table"
             submitLabel="Je participe au tirage"
-            consentText="J'accepte de recevoir par email les photos de la soirée et l'agenda des prochaines soirées Spritz Connection."
+            consentOptional={!!event?.private}
+            consentText={event?.private ? "Je veux recevoir les soirées Spritz Connection (facultatif)." : "J'accepte de recevoir par email les photos de la soirée et l'agenda des prochaines soirées Spritz Connection."}
             onDone={setDone}
           />
         </div>

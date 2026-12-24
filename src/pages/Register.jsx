@@ -41,7 +41,7 @@ export default function Register() {
       }
       const { data } = await supabase
         .from("events")
-        .select("price_member, price_nonmember, is_free, seats, taken, venue_managed")
+        .select("price_member, price_nonmember, is_free, seats, taken, venue_managed, visibility")
         .eq("id", id)
         .single();
 
@@ -243,6 +243,7 @@ export default function Register() {
           requireEmail
           unitLabel="un seul paiement"
           hideQuantity={formulaMode}
+          privateEvent={event.visibility === "private"}
           onLogin={() => navigate(`/login?next=${encodeURIComponent(`/event/${id}/register`)}`)}
         />
       )}

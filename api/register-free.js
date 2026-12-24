@@ -7,6 +7,7 @@ import { notifyWaitlist } from "./_waitlist.js";
 import { createClient } from "@supabase/supabase-js";
 import { parseQuantity, readGuest, readPhone, readAttendeeNames, readHeardFrom, seatsError, insertRegistration, addTaken, resolveReferrer } from "./_registration.js";
 import { sendRegistrationEmail } from "./_email.js";
+import { optInFromRegistration } from "./_newsletter.js";
 
 const supabaseAdmin = createClient(
   process.env.VITE_SUPABASE_URL,
@@ -305,6 +306,7 @@ export default async function handler(req, res) {
       paid_at: new Date().toISOString()
     });
 
+    await optInFromRegistration(supabaseAdmin, req.body, reg);
     await addTaken(supabaseAdmin, eventId, quantity);
     const emailed = await sendRegistrationEmail(supabaseAdmin, reg.id);
 

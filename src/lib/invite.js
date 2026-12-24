@@ -41,3 +41,14 @@ export function whatsappLink(text) {
 export function smsLink(text) {
   return `sms:?&body=${encodeURIComponent(text)}`;
 }
+
+// Arrivée par un lien d'invitation privée (page de la soirée, ou connexion qui y ramène)
+export function isInviteUrl(href) {
+  try {
+    const url = new URL(href);
+    const next = url.searchParams.get("next");
+    return url.searchParams.has("invite") || (!!next && new URL(next, url.origin).searchParams.has("invite"));
+  } catch {
+    return false;
+  }
+}

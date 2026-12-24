@@ -4,7 +4,7 @@ import { ChevronLeft, Download, Printer, Share2, Link2, Loader2 } from "lucide-r
 import { supabase } from "../lib/supabaseClient";
 import { colors, fonts } from "../lib/theme";
 import { useCategories } from "../lib/CategoriesContext";
-import { ADVANCE_PRICE_FOR_ALL } from "../lib/pricing";
+import { ADVANCE_PRICE_FOR_ALL, isFormulaEvent, cheapestFormulaPrice, cheapestFormulaOnsitePrice } from "../lib/pricing";
 import { appUrl } from "../lib/invite";
 import { POSTER_FORMATS, drawPoster, loadImage, loadPosterFonts, qrImage } from "../lib/poster";
 
@@ -15,8 +15,15 @@ function euro(n) {
   return v.toLocaleString("fr-FR", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
 }
 
-function priceText(event) {
+function priceText(event, options) {
   if (event.is_free) return "Gratuit — inscription sur l'app Spritz Connection";
+  if (isFormulaEvent(event, options)) {
+    const from = cheapestFormulaPrice(options);
+    const onsiteFrom = cheapestFormulaOnsitePrice(options);
+    return onsiteFrom > from
+      ? `Dès ${euro(from)} en réservant sur l'app · dès ${euro(onsiteFrom)} sur place`
+      : `Dès ${euro(from)} — réservation sur l'app Spritz Connection`;
+  }
   const member = Number(event.price_member) || 0;
   const nonMember = Number(event.price_nonmember) || 0;
   if (ADVANCE_PRICE_FOR_ALL) {
@@ -60,6 +67,7 @@ export default function EventPoster() {
         const { data } = await supabase.from("venues").select("name, contact_phone, contact_email").eq("id", ev.venue_id).maybeSingle();
         venue = data;
       }
+      const { data: options } = await supabase.from("event_options").select("price, onsite_price").eq("event_id", ev.id);
       const cat = getCategory(ev.category);
       const own = await loadImage(ev.cover_photo_url);
       const [cover, logo, qr] = await Promise.all([
@@ -77,7 +85,7 @@ export default function EventPoster() {
         tagline: "",
         place: venue?.name || "",
         address: ev.address || "",
-        price: priceText(ev),
+        price: priceText(ev, options),
         organizer: ev.organizer || "",
         contact: [ev.phone || venue?.contact_phone, venue?.contact_email].filter(Boolean).join(" · ")
       });

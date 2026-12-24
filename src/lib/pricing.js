@@ -25,6 +25,12 @@ export function cheapestFormulaPrice(options) {
   return prices.length ? Math.min(...prices) : 0;
 }
 
+// Prix sur place le plus bas parmi les formules (0 si aucune n'en a)
+export function cheapestFormulaOnsitePrice(options) {
+  const prices = (options || []).map((o) => Number(o.onsite_price) || 0).filter((p) => p > 0);
+  return prices.length ? Math.min(...prices) : 0;
+}
+
 export function onlineEntryPrice(event, isMember) {
   if (!event) return 0;
   const useMemberPrice = ADVANCE_PRICE_FOR_ALL || isMember;

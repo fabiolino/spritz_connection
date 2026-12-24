@@ -4,6 +4,7 @@ import { Calendar, MapPin, Ticket, ArrowRight, Wine, UtensilsCrossed, Music } fr
 import { supabase } from "../lib/supabaseClient";
 import { colors, fonts } from "../lib/theme";
 import { useCategories } from "../lib/CategoriesContext";
+import { eventCover } from "../lib/covers";
 import { isFormulaEvent, cheapestFormulaPrice, cheapestFormulaOnsitePrice } from "../lib/pricing";
 
 // Page publique « Nos soirées » : la liste des prochaines soirées ouvertes à tous,
@@ -147,7 +148,7 @@ export default function Soirees({ series }) {
   const seriesEvents = useMemo(() => (s ? events.filter((e) => s.match.test(e.title || "")) : []), [events, s]);
   const otherEvents = useMemo(() => (s ? events.filter((e) => !s.match.test(e.title || "")) : events), [events, s]);
 
-  const coverOf = (e) => e.cover_photo_url || getCategory(e.category)?.default_cover_url || null;
+  const coverOf = (e) => eventCover(e, getCategory(e.category));
   const open = (e) => navigate(`/event/${e.id}`);
 
   return (

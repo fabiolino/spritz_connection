@@ -10,11 +10,11 @@ const FAQ = [
     items: [
       {
         q: "Comment je m'inscris à un événement ?",
-        a: "Ouvre la fiche de l'événement et clique sur le bouton d'inscription. Si l'événement est gratuit, tu confirmes directement. S'il est payant, tu es redirigé vers le paiement (intégré à l'app ou vers le lien de l'organisateur selon l'événement)."
+        a: "Ouvre la fiche de l'événement et clique sur le bouton d'inscription. Si l'événement est gratuit, tu confirmes directement. S'il est payant, tu paies en ligne (dans l'app, ou par le lien du lieu quand c'est lui qui organise). Un compte est créé automatiquement avec ton email pour retrouver tes billets."
       },
       {
         q: "Où est-ce que je retrouve mon billet ou ma confirmation ?",
-        a: "Ta place est confirmée dès que le paiement est validé — retourne sur la fiche de l'événement pour voir que tu es bien inscrit, et retrouve le chat de l'événement pour les infos pratiques."
+        a: "Ton billet, avec son QR code, t'est envoyé par email dès que ta place est confirmée. Tu le retrouves aussi dans l'app : connecte-toi avec le même email, puis ouvre Mon compte › Mes billets. Montre le QR code à l'entrée."
       },
       {
         q: "Comment annuler ma participation ?",
@@ -25,25 +25,29 @@ const FAQ = [
         a: "Oui, une seule fois par billet, jusqu'à 24 h avant le début. Ouvre ton billet (Mon compte › Mes billets) et touche « Reporter ma participation » : tu choisis une autre date au même tarif et au même endroit, dans la limite des places disponibles. Ton code de billet ne change pas et le billet mis à jour t'est renvoyé par email. À moins de 24 h de l'événement, le report n'est plus possible."
       },
       {
+        q: "Pourquoi y a-t-il deux prix ?",
+        a: "Le premier est le prix en prévente, quand tu réserves et paies à l'avance. Le second est le prix sur place, le soir même. Ils sont les mêmes pour tout le monde : réserver à l'avance revient moins cher."
+      },
+      {
+        q: "J'ai reçu un bon cadeau, comment l'utiliser ?",
+        a: "Choisis une soirée payante organisée par Spritz Connection et saisis le code du bon au moment de réserver. Il est valable 12 mois à compter de l'achat et s'utilise en une seule fois. Si la réservation coûte plus cher que le bon, tu paies seulement la différence."
+      },
+      {
         q: "Je ne trouve pas mon paiement, que faire ?",
         a: "Vérifie d'abord ta boîte mail (confirmation SumUp). Si le souci persiste, écris-nous sur WhatsApp (bouton en bas de cette page)."
       }
     ]
   },
   {
-    section: "Communauté & membres",
+    section: "Compte & communauté",
     items: [
       {
-        q: "Quelle est la différence entre membre et non-membre ?",
-        a: "Les membres bénéficient de tarifs préférentiels sur les événements payants. Tu peux adhérer directement au moment de ton inscription à un événement."
-      },
-      {
         q: "Comment je rejoins la communauté Spritz Connection ?",
-        a: "Crée un compte avec ton email — un lien de connexion (magic link) t'est envoyé, pas besoin de mot de passe. Tu apparais ensuite dans la page Communauté."
+        a: "Connecte-toi avec ton email : tu reçois un code à 6 chiffres à saisir dans l'app, pas besoin de mot de passe. Si tu t'es déjà inscrit à une soirée avec cet email, ton compte existe déjà."
       },
       {
         q: "Comment je suis invité à un événement privé ?",
-        a: "L'organisateur choisit qui inviter parmi les membres de la communauté. Si tu es invité, l'événement apparaît normalement dans ton feed avec un badge 🔒."
+        a: "L'organisateur t'invite depuis la communauté ou t'envoie un lien d'invitation. Une fois connecté, l'événement apparaît parmi tes soirées avec un badge 🔒."
       }
     ]
   },

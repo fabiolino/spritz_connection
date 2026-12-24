@@ -19,7 +19,8 @@ export default function Venues() {
       }
       const { data, error } = await supabase
         .from("venues")
-        .select("*")
+        // Colonnes publiques seulement (voir supabase-migration-colonnes-publiques.sql).
+        .select("id, name, description, address, capacity, contact_phone, contact_email, payment_info, created_at")
         .order("created_at", { ascending: true });
       if (!error && data) setVenues(data);
 

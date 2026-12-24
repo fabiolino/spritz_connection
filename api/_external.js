@@ -254,12 +254,15 @@ async function consumeAutolink(supabaseAdmin, title) {
 }
 
 // Rattachement automatique par type de soirée : une nouvelle annonce dont le titre évoque
-// un apéro italien, un karaoké ou une dégustation est reliée à la PROCHAINE soirée Spritz
+// un Dopo Lavoro, un apéro italien, un karaoké ou une dégustation est reliée à la PROCHAINE soirée Spritz
 // du même type (approuvée, à venir). Modifiable ensuite depuis l'Admin (« Changer »).
+// Le Dopo Lavoro passe en premier : ses annonces contiennent aussi le mot « apéro ».
+// In Vino Bla Bla est le nouveau nom de Momento Di-Vino (24/12/2026) : les deux noms sont reconnus.
 const AUTO_TYPES = [
-  { keys: ["aperitivo", "aperitif", "apero"], eventTitle: "aperitivo" },
-  { keys: ["karaoke"], eventTitle: "karaoke" },
-  { keys: ["di-vino", "divino", "degustation"], eventTitle: "di-vino" }
+  { keys: ["dopo lavoro"], eventTitles: ["dopo lavoro"] },
+  { keys: ["aperitivo", "aperitif", "apero"], eventTitles: ["aperitivo"] },
+  { keys: ["karaoke"], eventTitles: ["karaoke"] },
+  { keys: ["in vino", "bla bla", "bla-bla", "blabla", "di-vino", "divino", "degustation"], eventTitles: ["in vino", "di-vino"] }
 ];
 
 export async function autoMatchEvent(supabaseAdmin, title, at = new Date()) {
@@ -275,7 +278,7 @@ export async function autoMatchEvent(supabaseAdmin, title, at = new Date()) {
     .gte("event_date", from)
     .order("event_date", { ascending: true })
     .limit(30);
-  const ev = (data || []).find((e) => normName(e.title).includes(type.eventTitle));
+  const ev = (data || []).find((e) => type.eventTitles.some((name) => normName(e.title).includes(name)));
   return ev ? ev.id : null;
 }
 

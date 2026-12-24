@@ -12,6 +12,7 @@ import { geocodeAddress } from "./_geocode.js";
 import { ingest, listLinks, setLink, processPending } from "./_external.js";
 import { notifyWaitlist, waitlistFor } from "./_waitlist.js";
 import { ratingsFor } from "./_ratings.js";
+import { clientLink } from "./_feedback.js";
 import { contactsFor, mediaFor, mediaDelete } from "./_contacts.js";
 import { sendListCampaign, buildUpdateHtml } from "./_announce.js";
 import { listGiftCards, cancelGiftCard } from "./_giftcards.js";
@@ -683,6 +684,9 @@ export default async function handler(req, res) {
     if (!eventId) {
       return res.status(400).json({ error: "eventId manquant" });
     }
+
+    // Questionnaire du commanditaire d'une soirée privée : lien et réponses
+    if (action === "client-link") return res.status(200).json(await clientLink(supabaseAdmin, eventId));
 
     // Lien d'invitation à partager (WhatsApp / SMS). Pour un événement privé, le lien
     // contient un jeton secret qui permet à la personne de s'ajouter aux invités.

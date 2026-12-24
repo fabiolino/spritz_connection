@@ -10,6 +10,7 @@ import PasswordInput from "../components/PasswordInput.jsx";
 import AdminAddRegistration from "../components/AdminAddRegistration.jsx";
 import AdminExternalImports from "../components/AdminExternalImports.jsx";
 import AdminReviewTools from "../components/AdminReviewTools.jsx";
+import AdminClientFeedback from "../components/AdminClientFeedback.jsx";
 import AdminEventExtras from "../components/AdminEventExtras.jsx";
 import AdminUpdates from "../components/AdminUpdates.jsx";
 import AdminGiftCards from "../components/AdminGiftCards.jsx";
@@ -870,6 +871,8 @@ export default function Admin() {
               </button>
             );
           })()}
+
+        {selectedEventId && <AdminClientFeedback key={selectedEventId} event={allEvents.find((e) => e.id === selectedEventId)} adminSecret={adminSecret} />}
 
         {selectedEventId && <AdminReviewTools event={allEvents.find((e) => e.id === selectedEventId)} />}
 

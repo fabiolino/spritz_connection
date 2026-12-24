@@ -4,6 +4,7 @@
 
 import { sendViaBrevo, GOOGLE_REVIEW_URL } from "./_email.js";
 import { notifyEmail } from "./_notify.js";
+import { optInFromRegistration, privateOnlyEmails } from "./_newsletter.js";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -15,7 +16,7 @@ async function loadReg(supabaseAdmin, registrationId) {
     .eq("id", registrationId)
     .maybeSingle();
   if (!reg?.event_id) return null;
-  const { data: event } = await supabaseAdmin.from("events").select("id, title, event_date").eq("id", reg.event_id).maybeSingle();
+  const { data: event } = await supabaseAdmin.from("events").select("id, title, event_date, visibility").eq("id", reg.event_id).maybeSingle();
   if (!event) return null;
   let name = reg.guest_name;
   let email = reg.guest_email;
@@ -27,7 +28,18 @@ async function loadReg(supabaseAdmin, registrationId) {
   return { reg, event, name: name || "", email: email || "" };
 }
 
-export async function rateEvent(supabaseAdmin, { registrationId, rating, comment }) {
+// Invité d'une soirée privée qui n'a pas encore accepté nos actualités : on lui repose la question
+async function shouldAskNewsletter(supabaseAdmin, event, email) {
+  if (event.visibility !== "private" || !email) return false;
+  try {
+    return (await privateOnlyEmails(supabaseAdmin)).has(email.trim().toLowerCase());
+  } catch (err) {
+    console.error("Question newsletter:", err?.message || err);
+    return false;
+  }
+}
+
+export async function rateEvent(supabaseAdmin, { registrationId, rating, comment, newsletter }) {
   const found = await loadReg(supabaseAdmin, registrationId);
   if (!found) return { error: "Lien invalide", status: 404 };
   const { reg, event, name, email } = found;
@@ -55,8 +67,10 @@ export async function rateEvent(supabaseAdmin, { registrationId, rating, comment
     const r = await sendViaBrevo({ to: notifyEmail(), toName: "Spritz Connection", subject, html, text: `${name} (${email}) — ${note}/5\n\n${text}`, tag: "avis-soiree" });
     if (!r.ok) console.error("Avis non transmis:", r.error || r.skipped);
   }
+  await optInFromRegistration(supabaseAdmin, { newsletter }, reg);
   return {
     ok: true,
+    askNewsletter: await shouldAskNewsletter(supabaseAdmin, event, email),
     rating: note || null,
     comment: text !== undefined ? text : existing?.comment || null,
     eventTitle: event.title,

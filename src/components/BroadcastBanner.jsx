@@ -36,7 +36,7 @@ export default function BroadcastBanner() {
       });
   }, []);
 
-  if (!msg || pathname.startsWith("/admin") || pathname.startsWith("/lieu/")) return null;
+  if (!msg || pathname.startsWith("/admin") || pathname.startsWith("/lieu/") || pathname.startsWith("/commanditaire/")) return null;
 
   function dismiss() {
     try {

@@ -24,6 +24,7 @@ export default function RateEvent() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [joined, setJoined] = useState(false);
 
   useEffect(() => {
     const n = Number(params.get("n"));
@@ -55,6 +56,17 @@ export default function RateEvent() {
       setError(e.message);
     }
     setBusy(false);
+  }
+
+  async function joinNewsletter() {
+    setError("");
+    try {
+      const d = await post({ registrationId: regId, newsletter: true });
+      if (d.askNewsletter) throw new Error("L'inscription n'a pas abouti, réessaie dans un instant.");
+      setJoined(true);
+    } catch (e) {
+      setError(e.message);
+    }
   }
 
   const card = { background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 18, padding: 20, boxShadow: "0 6px 16px rgba(6,43,73,0.07)" };
@@ -91,6 +103,22 @@ export default function RateEvent() {
         </div>
         {rating > 0 && <div style={{ fontSize: 12.5, color: colors.olive, fontWeight: 700 }}>✓ Note enregistrée, merci !</div>}
       </div>
+
+      {rating > 0 && info?.askNewsletter && (
+        <div style={{ ...card, marginTop: 14 }}>
+          <div style={{ fontWeight: 800, color: colors.navy, marginBottom: 6 }}>Envie d'autres soirées italiennes ? 🍹</div>
+          {joined ? (
+            <p style={{ fontSize: 13.5, color: colors.olive, fontWeight: 700, margin: 0 }}>✓ C'est noté, tu recevras nos prochaines soirées.</p>
+          ) : (
+            <>
+              <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: "0 0 12px" }}>Reçois nos soirées à Paris par email. Désinscription en un clic.</p>
+              <button onClick={joinNewsletter} style={{ width: "100%", background: colors.navy, color: "#fff", border: "none", borderRadius: 14, padding: 13, fontWeight: 700, fontFamily: "inherit", fontSize: 14, cursor: "pointer" }}>
+                Je veux recevoir les soirées Spritz Connection
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {rating > 0 && happy && info?.googleUrl && (
         <div style={{ ...card, marginTop: 14, borderColor: colors.orange, background: "rgba(240,90,25,0.05)" }}>

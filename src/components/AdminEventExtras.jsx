@@ -40,7 +40,7 @@ function photosMessage(event) {
     "📸 Vous avez pris des photos ou des vidéos ? Déposez-les ici pour que tout le monde en profite, et retrouvez celles des autres :",
     `${APP_URL}/photos/${event?.id}`,
     "",
-    "En laissant votre email sur la page, vous recevrez aussi les invitations à nos prochaines soirées, en avant-première."
+    event?.visibility === "private" ? "" : "En laissant votre email sur la page, vous recevrez aussi les invitations à nos prochaines soirées, en avant-première."
   ].join("\n");
 }
 

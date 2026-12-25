@@ -493,6 +493,8 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
 }
 
 // ---------- Message de remerciement après l'événement ----------
+// Avis Google : même demande pour tous. Google interdit de la réserver aux personnes satisfaites
+// ou d'offrir une contrepartie (support.google.com/contributionpolicy/answer/7400114).
 export const GOOGLE_REVIEW_URL = process.env.GOOGLE_REVIEW_URL || "https://g.page/r/CQoIqirTJtVGEBM/review";
 export const INSTAGRAM_URL = "https://www.instagram.com/spritz_connection/";
 
@@ -531,8 +533,8 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
   </td></tr>
   <tr><td style="padding:14px 22px 0">
     <div style="border:2px solid ${ORANGE};border-radius:14px;padding:16px;text-align:center">
-      <div style="font-size:16px;font-weight:700;margin-bottom:6px">⭐ La soirée t'a plu ? Dis-le sur Google</div>
-      <div style="font-size:14px;line-height:1.55;margin-bottom:12px">30 secondes, et ça aide d'autres personnes à découvrir nos soirées. Grazie !</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">⭐ Donne ton avis sur Google</div>
+      <div style="font-size:14px;line-height:1.55;margin-bottom:12px">Un avis sincère, positif ou non, prend 30 secondes et aide d'autres personnes à découvrir nos soirées. Grazie !</div>
       ${button(GOOGLE_REVIEW_URL, "Laisser un avis Google")}
     </div>
   </td></tr>
@@ -583,7 +585,7 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
   const text = [
     `Ciao${firstName ? " " + firstName : ""} !`,
     `Merci d'avoir partagé ${event.title} avec nous.`,
-    `La soirée t'a plu ? Un avis Google nous aiderait énormément (30 secondes) : ${GOOGLE_REVIEW_URL}`,
+    `Donne ton avis sur Google (un avis sincère, positif ou non, prend 30 secondes) : ${GOOGLE_REVIEW_URL}`,
     `Dépose tes photos et vidéos de la soirée : ${photosUrl}`,
     ...(registrationId ? [`Ta note de la soirée : ${appUrl()}/note/${registrationId}`] : []),
     `${isPrivate(event) ? "Suis-nous sur Instagram" : "Retrouve les photos de la soirée et nos prochaines dates sur Instagram, abonne-toi"} : ${INSTAGRAM_URL}`,

@@ -1,5 +1,5 @@
 // Ajouter une soirée à l'agenda : Google Agenda, ou fichier .ics (iPhone, Outlook…) servi par l'API.
-const DURATION_H = 3;
+import { eveningEnd } from "./eveningEnd";
 
 function stamp(date) {
   return new Date(date).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -7,7 +7,7 @@ function stamp(date) {
 
 export function googleCalendarUrl(event) {
   const start = new Date(event.event_date);
-  const end = new Date(start.getTime() + DURATION_H * 3600 * 1000);
+  const end = eveningEnd(event);
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: event.title || "Soirée Spritz Connection",

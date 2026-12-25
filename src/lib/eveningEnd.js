@@ -4,7 +4,8 @@ const DEFAULT_MINUTES = 3 * 60;
 
 const FIXED_ENDS = [
   { title: /aperitivo italiano|karaoke social club/, end: 23 * 60 },
-  { title: /dopo lavoro|in vino bla|soiree d\b|burrata/, end: 22 * 60 + 30 }
+  { title: /dopo lavoro|in vino bla|soiree d\b|burrata/, end: 21 * 60 },
+  { title: /reveillon/, end: 26 * 60 } // 2 h du matin, le lendemain
 ];
 
 function plain(s) {

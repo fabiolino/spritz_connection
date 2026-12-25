@@ -5,6 +5,7 @@
 // 1. REMERCIEMENT après l'événement (avis Google, dépôt de photos/vidéos, prochaines soirées)
 //    - le soir même : événements commencés il y a plus de 3 h 30 et il y a moins de 4 jours,
 //      jamais entre minuit et 9 h (Paris) ; une tâche Supabase appelle ?only=thanks toutes les 30 min
+//      (soirée qui finit après minuit, comme le Réveillon : le lendemain à partir de 11 h, voir _thanksTime.js)
 //    - une seule fois par personne et par événement (registrations.thanks_sent_at)
 // 3. JOUR J (« C'est ce soir ») : événements qui commencent dans 1 h à 15 h, une fois par inscription
 //    (registrations.dayof_sent_at), sauf inscriptions faites dans les 3 dernières heures
@@ -22,6 +23,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { buildThanksEmail, buildReminderEmail, buildDayOfEmail, buildAccountInviteEmail, sendViaBrevo } from "./_email.js";
+import { thanksDue } from "./_thanksTime.js";
 import { notifyWaitlist } from "./_waitlist.js";
 import { addToSpritzList, unsubscribeUrl } from "./_brevo.js";
 
@@ -165,6 +167,8 @@ async function runPass({ kind, from, to, column, tag, build, dry, onlyEvent, blo
 
   for (const event of events || []) {
     if (budget <= 0) break;
+    // Soirée qui finit après minuit (Réveillon) : on attend le lendemain, 11 h
+    if (kind === "thanks" && !thanksDue(event)) continue;
     const { data: regs, error } = await supabaseAdmin
       .from("registrations")
       .select("id, user_id, guest_name, guest_email, ticket_code, quantity, amount, paid, external, created_at")

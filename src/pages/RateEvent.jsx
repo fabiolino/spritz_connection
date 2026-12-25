@@ -120,11 +120,12 @@ export default function RateEvent() {
         </div>
       )}
 
-      {rating > 0 && happy && info?.googleUrl && (
+      {/* Même invitation quelle que soit la note : Google interdit de trier les avis */}
+      {rating > 0 && info?.googleUrl && (
         <div style={{ ...card, marginTop: 14, borderColor: colors.orange, background: "rgba(240,90,25,0.05)" }}>
-          <div style={{ fontWeight: 800, color: colors.navy, marginBottom: 6 }}>Ça t'a plu ? Dis-le sur Google 🙏</div>
+          <div style={{ fontWeight: 800, color: colors.navy, marginBottom: 6 }}>Donne aussi ton avis sur Google 🙏</div>
           <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: "0 0 12px" }}>
-            Un avis Google prend 30 secondes et aide d'autres personnes à découvrir nos soirées.
+            Un avis sincère, positif ou non, prend 30 secondes et aide d'autres personnes à découvrir nos soirées.
           </p>
           <a
             href={info.googleUrl}
@@ -180,15 +181,6 @@ export default function RateEvent() {
                 {busy ? "Envoi…" : "Envoyer à l'équipe"}
               </button>
             </>
-          )}
-          {!happy && info?.googleUrl && (
-            <p style={{ fontSize: 12, color: colors.muted, margin: "10px 0 0" }}>
-              Tu peux aussi laisser un avis public sur{" "}
-              <a href={info.googleUrl} target="_blank" rel="noreferrer" style={{ color: colors.muted }}>
-                Google
-              </a>
-              .
-            </p>
           )}
         </div>
       )}

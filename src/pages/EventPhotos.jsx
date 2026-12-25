@@ -148,8 +148,8 @@ export default function EventPhotos() {
 
           {event?.past && (
             <div style={{ ...card, marginTop: 16, borderColor: colors.orange, background: "rgba(240,90,25,0.05)" }}>
-              <div style={{ fontWeight: 800, color: colors.navy, marginBottom: 6 }}>La soirée t'a plu ? Dis-le sur Google 🙏</div>
-              <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: "0 0 12px" }}>Un avis prend 30 secondes et aide d'autres personnes à découvrir nos soirées.</p>
+              <div style={{ fontWeight: 800, color: colors.navy, marginBottom: 6 }}>Donne ton avis sur Google 🙏</div>
+              <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: "0 0 12px" }}>Un avis sincère, positif ou non, prend 30 secondes et aide d'autres personnes à découvrir nos soirées.</p>
               <a
                 href={GOOGLE_REVIEW_URL}
                 target="_blank"

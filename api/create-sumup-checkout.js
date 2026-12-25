@@ -32,6 +32,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
+import { optInFromRegistration } from "./_newsletter.js";
 import { reservationExpiresAt, isReservationExpired } from "./_reservation-expiry.js";
 import { claimExternalRegistration } from "./_claim-external.js";
 import { deleteAccount } from "./_account.js";
@@ -369,6 +370,7 @@ async function handleExternalReservation(req, res) {
     return res.status(500).json({ error: "Erreur lors de la réservation" });
   }
   await insertOptions(supabaseAdmin, reg.id, chosenOptions);
+  await optInFromRegistration(supabaseAdmin, req.body, reg);
   // La place est comptée dès la réservation : l'app ne peut pas savoir quand le lien
   // SumUp externe est payé. En cas de désistement, l'admin annule la réservation.
   await addTaken(supabaseAdmin, eventId, quantity);
@@ -528,6 +530,7 @@ async function handleCheckout(req, res) {
       return res.status(500).json({ error: "Erreur lors de l'inscription" });
     }
     await insertOptions(supabaseAdmin, freeReg.id, chosenOptions);
+    await optInFromRegistration(supabaseAdmin, req.body, freeReg);
     await addTaken(supabaseAdmin, eventId, quantity);
     await settleReferralOnPaid(supabaseAdmin, { user_id: user.id, used_referral_credit: true });
     await sendRegistrationEmail(supabaseAdmin, freeReg.id);
@@ -597,6 +600,7 @@ async function handleCheckout(req, res) {
     return res.status(500).json({ error: "Erreur lors de l'inscription" });
   }
   await insertOptions(supabaseAdmin, reg.id, chosenOptions);
+  await optInFromRegistration(supabaseAdmin, req.body, reg);
 
   // Carte cadeau qui couvre tout : rien à payer, l'inscription est confirmée tout de suite
   if (giftCard && toPay === 0) {

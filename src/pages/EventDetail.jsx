@@ -628,6 +628,7 @@ export default function EventDetail() {
             seatsLeft={seatsLeft}
             unitLabel={externalPay ? "un seul paiement" : "un seul billet"}
             onLogin={loginToRegister}
+            privateEvent={event.visibility === "private"}
           />
         )}
 

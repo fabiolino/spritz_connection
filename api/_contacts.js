@@ -10,6 +10,7 @@
 
 import { randomUUID } from "node:crypto";
 import { addToSpritzList } from "./_brevo.js";
+import { optIn } from "./_newsletter.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -23,7 +24,7 @@ export async function contactEventInfo(supabaseAdmin, eventId) {
   if (!UUID_RE.test(String(eventId || ""))) return null;
   const { data: event } = await supabaseAdmin
     .from("events")
-    .select("id, title, event_date, address, approved, venue_id")
+    .select("id, title, event_date, address, approved, venue_id, visibility")
     .eq("id", eventId)
     .maybeSingle();
   if (!event || !event.approved) return null;
@@ -38,6 +39,7 @@ export async function contactEventInfo(supabaseAdmin, eventId) {
     title: event.title,
     eventDate: event.event_date,
     venueName,
+    private: event.visibility === "private",
     past: new Date(event.event_date).getTime() < Date.now(),
     // Dépôt ouvert dès le début de la soirée et pendant 60 jours
     uploadOpen:
@@ -54,13 +56,14 @@ export async function saveEventContact(supabaseAdmin, body) {
   const email = clean(body?.email, 160).toLowerCase();
   const phone = clean(body?.phone, 30);
   if (body?.website) return { ok: true }; // champ piège anti-robots
-  if (!body?.consent) return { error: "Merci de cocher la case pour recevoir nos messages." };
   if (!name) return { error: "Ton prénom, s'il te plaît." };
   if (!EMAIL_RE.test(email)) return { error: "Adresse email invalide." };
   if (phone && phone.replace(/[^\d]/g, "").length < 9) return { error: "Numéro de mobile incomplet." };
 
   const info = await contactEventInfo(supabaseAdmin, eventId);
   if (!info) return { error: "Soirée introuvable.", status: 404 };
+  // Soirée privée : la case est facultative et ne conditionne pas l'accès aux photos
+  if (!info.private && !body?.consent) return { error: "Merci de cocher la case pour recevoir nos messages." };
 
   const { data: existing } = await supabaseAdmin.from("event_contacts").select("id, phone").eq("event_id", eventId).eq("email", email).maybeSingle();
   if (existing) {
@@ -75,9 +78,13 @@ export async function saveEventContact(supabaseAdmin, body) {
       return { error: "Enregistrement impossible, réessaie dans un instant.", status: 500 };
     }
   }
-  // Un désinscrit qui revient laisser son email l'a fait volontairement : on le réinscrit
-  await supabaseAdmin.from("newsletter_optouts").delete().eq("email", email);
-  await addToSpritzList(supabaseAdmin, { email, name });
+  if (info.private) {
+    if (body?.consent) await optIn(supabaseAdmin, { email, name, source, eventId });
+  } else {
+    // Un désinscrit qui revient laisser son email l'a fait volontairement : on le réinscrit
+    await supabaseAdmin.from("newsletter_optouts").delete().eq("email", email);
+    await addToSpritzList(supabaseAdmin, { email, name });
+  }
 
   const { data: photos } = await supabaseAdmin
     .from("event_photos")

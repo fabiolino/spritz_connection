@@ -157,6 +157,7 @@ export function checkUnsubscribeSignature(email, token) {
 export async function unsubscribe(supabaseAdmin, email) {
   const clean = String(email).trim().toLowerCase();
   await supabaseAdmin.from("newsletter_optouts").upsert({ email: clean });
+  await supabaseAdmin.from("newsletter_consents").delete().eq("email", clean); // accord retiré
   if (process.env.BREVO_API_KEY) {
     try {
       const listId = await getSpritzListId(supabaseAdmin);

@@ -3,6 +3,7 @@
 // Une fois par jour et par appareil au maximum.
 import { supabase } from "./supabaseClient";
 import { isIos, isStandalone } from "./push";
+import { isInviteUrl } from "./invite";
 
 export function installedPlatform() {
   try {
@@ -20,6 +21,7 @@ export function installedPlatform() {
 
 export async function recordAppOpen(userId) {
   if (!userId) return;
+  const invited = isInviteUrl(window.location.href); // lu avant toute attente : la page change après la connexion
   const platform = installedPlatform();
   const today = new Date().toISOString().slice(0, 10);
   const key = `spritz_app_open_${userId}`;
@@ -30,8 +32,9 @@ export async function recordAppOpen(userId) {
     /* stockage indisponible : on enregistre quand même */
   }
   const { error } = await supabase.rpc("record_app_open", { p_platform: platform });
-  // Ajoute (une fois par jour au plus) l'email du compte à la liste Brevo « Spritz Connection »
-  try {
+  // Ajoute (une fois par jour au plus) l'email du compte à la liste Brevo « Spritz Connection »,
+  // sauf en arrivant par une invitation privée : le serveur ne connaît pas encore l'invité
+  if (!invited) try {
     const { data } = await supabase.auth.getSession();
     const token = data?.session?.access_token;
     if (token) {

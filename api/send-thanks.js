@@ -154,7 +154,7 @@ async function loadNextEvents() {
 }
 
 async function runPass({ kind, from, to, column, tag, build, dry, onlyEvent, blocked, perPerson, createdBefore }) {
-  let evQuery = supabaseAdmin.from("events").select("id, title, event_date, address, category").gte("event_date", from).lte("event_date", to);
+  let evQuery = supabaseAdmin.from("events").select("id, title, event_date, address, category, visibility").gte("event_date", from).lte("event_date", to);
   if (onlyEvent) evQuery = evQuery.eq("id", onlyEvent);
   const { data: events, error: evErr } = await evQuery;
   if (evErr) throw evErr;
@@ -271,7 +271,7 @@ async function runPass({ kind, from, to, column, tag, build, dry, onlyEvent, blo
             });
             if (result.ok) {
               await markDone(column, person.regIds, person.contactIds);
-              await addToSpritzList(supabaseAdmin, { email: person.email, name: person.name });
+              if (event.visibility !== "private") await addToSpritzList(supabaseAdmin, { email: person.email, name: person.name });
               eventSent++;
             } else {
               console.error(`Email ${tag} non envoyé:`, result.error || result.skipped);

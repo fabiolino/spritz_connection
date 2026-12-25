@@ -12,6 +12,7 @@
 import webpush from "web-push";
 import { sendViaBrevo } from "./_email.js";
 import { unsubscribeUrl } from "./_brevo.js";
+import { privateOnlyEmails } from "./_newsletter.js";
 
 const ORANGE = "#F05A19";
 const INK = "#062B49";
@@ -43,12 +44,13 @@ const absolute = (link) => (!link ? appUrl() : link.startsWith("/") ? appUrl() +
 
 // Nombre de destinataires possibles par canal (affiché avant l'envoi)
 export async function broadcastAudience(supabaseAdmin) {
-  const [{ count: devices }, { data: profiles }, { data: optouts }] = await Promise.all([
+  const [{ count: devices }, { data: profiles }, { data: optouts }, privateOnly] = await Promise.all([
     supabaseAdmin.from("push_subscriptions").select("id", { count: "exact", head: true }),
     supabaseAdmin.from("profiles").select("email"),
-    supabaseAdmin.from("newsletter_optouts").select("email")
+    supabaseAdmin.from("newsletter_optouts").select("email"),
+    privateOnlyEmails(supabaseAdmin) // invités de soirées privées sans accord
   ]);
-  const off = new Set((optouts || []).map((o) => String(o.email).toLowerCase()));
+  const off = new Set([...(optouts || []).map((o) => String(o.email).toLowerCase()), ...privateOnly]);
   const emails = new Set((profiles || []).map((p) => String(p.email || "").trim().toLowerCase()).filter((e) => e && !off.has(e)));
   return { devices: devices || 0, emails: emails.size, accounts: (profiles || []).length };
 }
@@ -115,11 +117,12 @@ Tu reçois cet email car tu as un compte sur l'app Spritz Connection. <a href="$
 }
 
 async function sendEmails(supabaseAdmin, b) {
-  const [{ data: profiles }, { data: optouts }] = await Promise.all([
+  const [{ data: profiles }, { data: optouts }, privateOnly] = await Promise.all([
     supabaseAdmin.from("profiles").select("name, email"),
-    supabaseAdmin.from("newsletter_optouts").select("email")
+    supabaseAdmin.from("newsletter_optouts").select("email"),
+    privateOnlyEmails(supabaseAdmin) // invités de soirées privées sans accord
   ]);
-  const off = new Set((optouts || []).map((o) => String(o.email).toLowerCase()));
+  const off = new Set([...(optouts || []).map((o) => String(o.email).toLowerCase()), ...privateOnly]);
   const seen = new Set();
   const targets = [];
   for (const p of profiles || []) {

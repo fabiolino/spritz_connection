@@ -1,77 +1,16 @@
 import React from "react";
 import { Minus, Plus, Users, UserRound } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
-import { getCrewRef } from "../lib/referral";
+import { HEARD_FROM_OPTIONS, emptyGroup, groupPayload } from "../lib/groupPayload.js";
 
 export const MAX_GROUP = 10; // aligné avec api/_registration.js
 
-const PHONE_KEY = "spritz_phone";
-const HEARD_KEY = "spritz_heard_from";
-
-// « Comment nous as-tu connus ? » — mêmes clés que HEARD_FROM dans api/_registration.js
-export const HEARD_FROM_OPTIONS = [
-  { key: "meet5", label: "Meet5" },
-  { key: "instagram", label: "Instagram" },
-  { key: "facebook", label: "Facebook" },
-  { key: "ami", label: "Un·e ami·e" },
-  { key: "lieu", label: "Le lieu de la soirée" },
-  { key: "whatsapp", label: "Groupe WhatsApp" },
-  { key: "google", label: "Google / site web" },
-  { key: "meetup", label: "Meetup" },
-  { key: "autre", label: "Autre" }
-];
-
-// Réponse déjà donnée sur cet appareil : on ne repose pas la question
-function savedHeardFrom() {
-  try {
-    const v = localStorage.getItem(HEARD_KEY) || "";
-    return HEARD_FROM_OPTIONS.some((o) => o.key === v) ? v : "";
-  } catch {
-    return "";
-  }
-}
-
-// Le mobile saisi une fois est gardé sur l'appareil pour préremplir les inscriptions suivantes
-function savedPhone() {
-  try {
-    return localStorage.getItem(PHONE_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-export function emptyGroup() {
-  return { quantity: 1, names: [], guestName: "", guestEmail: "", guestPhone: savedPhone(), heardFrom: savedHeardFrom(), heardFromSaved: !!savedHeardFrom(), noPhoto: false };
-}
+export { HEARD_FROM_OPTIONS, emptyGroup, groupPayload };
 
 const PHONE_OK = (v) => {
   const digits = String(v || "").replace(/\D/g, "");
   return digits.length >= 9 && digits.length <= 15 && /^[+\d\s().-]+$/.test(String(v).trim());
 };
-
-// Données à envoyer au serveur
-export function groupPayload(group, user) {
-  try {
-    if (group.guestPhone.trim()) localStorage.setItem(PHONE_KEY, group.guestPhone.trim());
-    if (group.heardFrom) localStorage.setItem(HEARD_KEY, group.heardFrom);
-  } catch {
-    /* stockage indisponible : sans importance */
-  }
-  return {
-    quantity: group.quantity,
-    guestPhone: group.guestPhone.trim(), // mobile obligatoire, avec ou sans compte
-    attendeeNames: group.names.slice(0, group.quantity - 1).map((n) => n.trim()).filter(Boolean),
-    refCode: getCrewRef(), // lien perso d'un membre Spritz Crew, s'il y en a un
-    heardFrom: group.heardFrom || null, // « Comment nous as-tu connus ? »
-    noPhoto: !!group.noPhoto, // préfère ne pas apparaître sur les photos de la soirée
-    ...(user
-      ? {}
-      : {
-          guestName: group.guestName.trim(),
-          guestEmail: group.guestEmail.trim()
-        })
-  };
-}
 
 // Vérification avant envoi : renvoie un message d'erreur ou ""
 // L'email est obligatoire pour les inscriptions sans compte : on y envoie le billet.
@@ -147,7 +86,7 @@ export function Stepper({ value, min = 0, max = 99, onChange, label }) {
 // Nombre de personnes + prénoms des accompagnants + coordonnées si pas de compte.
 // hideQuantity : événement à formules, où le nombre de personnes vient des formules choisies
 // (group.quantity est alors piloté par l'écran qui contient le formulaire).
-export default function GroupForm({ group, onChange, user, seatsLeft, requireEmail = true, onLogin, unitLabel, hideQuantity = false }) {
+export default function GroupForm({ group, onChange, user, seatsLeft, requireEmail = true, onLogin, unitLabel, hideQuantity = false, privateEvent = false }) {
   const max = Math.max(1, Math.min(MAX_GROUP, seatsLeft ?? MAX_GROUP));
   const set = (patch) => onChange({ ...group, ...patch });
   // Sans le bloc « nombre de personnes », la première section visible n'a pas de trait au-dessus
@@ -220,7 +159,9 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
             style={inputStyle}
           />
           <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 0", lineHeight: 1.4 }}>
-            On t'y envoie ton billet, et un compte Spritz Connection est créé avec cet email pour te faire connaître toute la programmation de nos soirées tout au long de l'année. Désinscription en un clic, suppression du compte à tout moment.
+            {privateEvent
+              ? "On t'y envoie ton billet. Un compte Spritz Connection est créé avec cet email pour le retrouver ; tu peux le supprimer à tout moment."
+              : "On t'y envoie ton billet, et un compte Spritz Connection est créé avec cet email pour te faire connaître toute la programmation de nos soirées tout au long de l'année. Désinscription en un clic, suppression du compte à tout moment."}
           </p>
           <input
             type="tel"
@@ -338,6 +279,22 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
           <span>Je préfère ne pas apparaître sur les photos</span>
         </label>
       </div>
+
+      {privateEvent && (
+        <div style={sectionStyle(false)}>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, cursor: "pointer", lineHeight: 1.4 }}>
+            <input
+              type="checkbox"
+              checked={!!group.newsletter}
+              onChange={(e) => set({ newsletter: e.target.checked })}
+              style={{ marginTop: 2, width: 16, height: 16, flexShrink: 0 }}
+            />
+            <span>
+              Je veux recevoir les soirées Spritz Connection <span style={{ color: colors.muted }}>(facultatif, par email, désinscription en un clic)</span>
+            </span>
+          </label>
+        </div>
+      )}
     </div>
   );
 }

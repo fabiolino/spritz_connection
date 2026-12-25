@@ -11,10 +11,14 @@ test("La Latteria et karaoké : fin à 23 h, heure de Paris, hiver comme été",
   assert.equal(end("Aperitivo Italiano", "2027-06-10T17:00:00+00:00"), "2027-06-10T21:00:00.000Z");
 });
 
-test("soirées chez Capucci : fin à 22 h 30", () => {
+test("soirées chez Capucci : fin à 21 h", () => {
   for (const title of ["Dopo Lavoro - l’afterwork à l’italienne !", "In Vino Bla Bla", "La soirée D", "Il était une fois la Burrata"]) {
-    assert.equal(end(title, "2027-01-12T18:00:00+00:00"), "2027-01-12T21:30:00.000Z", title);
+    assert.equal(end(title, "2027-01-12T18:00:00+00:00"), "2027-01-12T20:00:00.000Z", title);
   }
+});
+
+test("Réveillon : fin à 2 h du matin, le lendemain", () => {
+  assert.equal(end("Réveillon 2026/7", "2026-12-31T18:30:00+00:00"), "2027-01-01T01:00:00.000Z");
 });
 
 test("autres soirées, ou début après l'heure de fin : 3 h par défaut", () => {

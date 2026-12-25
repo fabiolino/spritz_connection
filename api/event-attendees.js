@@ -22,6 +22,7 @@ import { privateOnlyEmails } from "./_newsletter.js";
 import { buildIcs } from "./_calendar.js";
 import { joinWaitlist } from "./_waitlist.js";
 import { rateEvent } from "./_ratings.js";
+import { clientSpace, saveClientFeedback } from "./_feedback.js";
 import { announceNewEvents, remindUpcomingEvents } from "./_announce.js";
 import { contactEventInfo, eventPhotos, saveEventContact, mediaUploadUrl, mediaRegister } from "./_contacts.js";
 import { qrPng, isUuid, venueCheckin, doorPayment } from "./_checkin.js";
@@ -266,11 +267,24 @@ export default async function handler(req, res) {
   if (action === "rate") {
     try {
       const b = req.body || {};
-      const result = await rateEvent(supabaseAdmin, { registrationId: b.registrationId, rating: b.rating, comment: b.comment });
+      const result = await rateEvent(supabaseAdmin, { registrationId: b.registrationId, rating: b.rating, comment: b.comment, newsletter: b.newsletter });
       if (result.error) return res.status(result.status || 400).json({ error: result.error });
       return res.status(200).json(result);
     } catch (err) {
       console.error("Erreur note soirée:", err);
+      return res.status(500).json({ error: "Erreur serveur" });
+    }
+  }
+
+  // Page du commanditaire d'une soirée privée (/commanditaire/<token>)
+  if (action === "client-space" || action === "client-feedback") {
+    try {
+      const result = action === "client-space" ? await clientSpace(supabaseAdmin, token) : await saveClientFeedback(supabaseAdmin, req.body);
+      res.setHeader("Cache-Control", "no-store");
+      if (result.error) return res.status(result.status || 400).json({ error: result.error });
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error("Erreur page commanditaire:", err);
       return res.status(500).json({ error: "Erreur serveur" });
     }
   }

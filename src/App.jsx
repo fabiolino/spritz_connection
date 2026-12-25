@@ -28,6 +28,7 @@ import Ticket from "./pages/Ticket.jsx";
 import MyTickets from "./pages/MyTickets.jsx";
 import Crew from "./pages/Crew.jsx";
 import VenueSpace from "./pages/VenueSpace.jsx";
+import ClientSpace from "./pages/ClientSpace.jsx";
 import RateEvent from "./pages/RateEvent.jsx";
 import EventPhotos from "./pages/EventPhotos.jsx";
 import TableJoin from "./pages/TableJoin.jsx";
@@ -119,6 +120,7 @@ export default function App() {
           <Route path="/tickets" element={<MyTickets />} />
           <Route path="/crew" element={<Crew />} />
           <Route path="/lieu/:token" element={<VenueSpace />} />
+          <Route path="/commanditaire/:token" element={<ClientSpace />} />
           <Route path="/note/:regId" element={<RateEvent />} />
           <Route path="/nouveautes" element={<Updates />} />
           <Route path="/confidentialite" element={<Privacy />} />

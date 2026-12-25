@@ -1,7 +1,7 @@
 // Ajout d'une soirée à l'agenda du téléphone : lien Google Agenda + fichier .ics (iPhone, Outlook…).
 // Pas une fonction serverless (le "_" l'exclut).
 
-export const DEFAULT_DURATION_H = 3;
+import { eveningEnd } from "../src/lib/eveningEnd.js";
 
 function appUrl() {
   return (process.env.PUBLIC_APP_URL || "https://spritz-connection.vercel.app").replace(/\/$/, "");
@@ -14,7 +14,7 @@ function stamp(date) {
 
 export function googleCalendarUrl(event, { ticketUrl } = {}) {
   const start = new Date(event.event_date);
-  const end = new Date(start.getTime() + DEFAULT_DURATION_H * 3600 * 1000);
+  const end = eveningEnd(event);
   const details = [`Soirée Spritz Connection.`, ticketUrl ? `Ton billet : ${ticketUrl}` : `${appUrl()}/event/${event.id}`].join("\n");
   const params = new URLSearchParams({
     action: "TEMPLATE",
@@ -40,7 +40,7 @@ function icsEscape(s) {
 
 export function buildIcs(event) {
   const start = new Date(event.event_date);
-  const end = new Date(start.getTime() + DEFAULT_DURATION_H * 3600 * 1000);
+  const end = eveningEnd(event);
   const url = `${appUrl()}/event/${event.id}`;
   return [
     "BEGIN:VCALENDAR",

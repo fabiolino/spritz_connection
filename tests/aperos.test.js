@@ -134,3 +134,34 @@ test("formulaire envoyé deux fois : un seul voucher, puis un autre possible", (
   assert.equal((await bookApero(db, { ...guest, people: 1 }, NOW)).status, 409);
   assert.equal((await bookApero(db, { ...guest, people: 1 }, new Date(NOW.getTime() + 180000))).status, 200);
 }));
+
+test("cadeau : payé d'avance par le lien, valable et envoyé seulement après confirmation", () => withBrevo(async (seen) => {
+  const gift = { ...guest, people: 3, gift: true, recipientName: "Marc", message: "Bon anniversaire", payMethod: "place" };
+  assert.equal((await bookApero(setup(), gift, NOW)).status, 400, "impossible sans lien de paiement");
+  const db = setup({ link: "https://pay.example.com/x" });
+  assert.equal((await bookApero(db, { ...gift, recipientName: " " }, NOW)).status, 400);
+  const { id } = await bookApero(db, gift, NOW);
+  const v = db.tables.apero_vouchers[0];
+  assert.equal(v.pay_method, "lien");
+  assert.equal(voucherPayment(v, "2027-01-08").state, "gift");
+  assert.equal((await readVoucher(db, { id })).payLink, "https://pay.example.com/x");
+  assert.equal(seen.mails.length, 2);
+  assert.ok(seen.mails.every((m) => /en attente de paiement : 75\s€/.test(m.htmlContent) && m.htmlContent.includes("Marc, de la part de Giulia Rossi")));
+  assert.equal((await confirmVoucher(db, { id, key: v.venue_key, arrived: 3 }, NOW)).status, 409, "pas d'entrée avant paiement");
+
+  seen.mails.length = 0;
+  for (const paid of [true, false, true]) await confirmVoucher(db, { id, key: v.venue_key, paid }, NOW);
+  assert.equal(seen.mails.length, 1, "« cadeau prêt » envoyé une seule fois");
+  assert.equal(seen.mails[0].to[0].email, "giulia@example.com");
+  assert.match(seen.mails[0].htmlContent, /Déjà payé : 75\s€/);
+  assert.ok(!seen.mails[0].htmlContent.includes(v.venue_key));
+  assert.equal((await confirmVoucher(db, { id, key: v.venue_key, arrived: 3 }, NOW)).status, 200);
+}));
+
+test("voucher pour soi : confirmer le paiement n'envoie pas d'email cadeau", () => withBrevo(async (seen) => {
+  const db = setup();
+  const { id } = await bookApero(db, { ...guest, people: 1 }, NOW);
+  seen.mails.length = 0;
+  await confirmVoucher(db, { id, key: db.tables.apero_vouchers[0].venue_key, paid: true }, NOW);
+  assert.equal(seen.mails.length, 0);
+}));

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { colors, fonts } from "../lib/theme";
-import { dayLabel, parisDay, persons, voucherPayment } from "../lib/aperoLatteria";
+import { dayLabel, parisDay, persons, voucherHolder, voucherPayment } from "../lib/aperoLatteria";
 
 const link = (color) => ({ background: "none", border: "none", padding: "4px 12px 0 0", color, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 });
 const month = (d) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", month: "long", year: "numeric" });
@@ -65,10 +65,10 @@ export default function AdminAperos({ adminSecret }) {
           {data.vouchers.map((v) => (
             <div key={v.id} style={{ background: "#fff", border: "1px solid #E3E8ED", borderRadius: 12, padding: 12, marginTop: 8 }}>
               <strong>{v.number} · {persons(v.people)}</strong> · {voucherPayment(v).title}<br />
-              Valable jusqu'au {dayLabel(v.expires_on)} · {v.name} · {v.email} · {v.phone}
+              Valable jusqu'au {dayLabel(v.expires_on)} · {voucherHolder(v)} · {v.email} · {v.phone}
               {v.arrived_people != null && <><br />Venues : {v.arrived_people}</>}
-              {!v.cancelled_at && (!v.client_email_sent_at || !v.venue_email_sent_at) && (
-                <><br /><span style={{ color: colors.red }}>Email non parti : {[!v.client_email_sent_at && "client", !v.venue_email_sent_at && "La Latteria"].filter(Boolean).join(" et ")}</span>{" "}
+              {!v.cancelled_at && (!v.client_email_sent_at || !v.venue_email_sent_at || (v.gift && v.paid_at && !v.gift_ready_sent_at)) && (
+                <><br /><span style={{ color: colors.red }}>Email non parti : {[!v.client_email_sent_at && "client", !v.venue_email_sent_at && "La Latteria", v.gift && v.paid_at && !v.gift_ready_sent_at && "cadeau prêt"].filter(Boolean).join(" et ")}</span>{" "}
                   <button type="button" disabled={busy} style={link(colors.orangeDark)} onClick={() => run("apero-resend", { id: v.id })}>Renvoyer</button></>
               )}
             </div>

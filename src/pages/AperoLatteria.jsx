@@ -15,7 +15,7 @@ export default function AperoLatteria() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const [info, setInfo] = useState(null);
-  const [form, setForm] = useState({ people: 1, payMethod: "place", guestName: "", guestEmail: "", guestPhone: "" });
+  const [form, setForm] = useState({ people: 1, payMethod: "place", gift: false, recipientName: "", message: "", guestName: "", guestEmail: "", guestPhone: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -52,12 +52,24 @@ export default function AperoLatteria() {
       {info && !info.open && <p>Les réservations ne sont pas encore ouvertes.</p>}
       {info?.open && (
         <form onSubmit={book}>
-          <label style={label}>Combien êtes-vous, toi compris ?
+          {info.byLink && (
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
+              <input type="checkbox" checked={form.gift} onChange={(e) => setForm((f) => ({ ...f, gift: e.target.checked }))} style={{ width: 22, height: 22, accentColor: colors.orange }} />
+              C'est pour offrir
+            </label>
+          )}
+          {form.gift && (
+            <>
+              <label style={label}>À qui l'offres-tu ?<input required maxLength={80} value={form.recipientName} onChange={set("recipientName")} style={field} /></label>
+              <label style={label}>Un petit mot (facultatif)<textarea rows={3} maxLength={300} value={form.message} onChange={set("message")} style={{ ...field, resize: "vertical" }} /></label>
+            </>
+          )}
+          <label style={label}>{form.gift ? "Pour combien de personnes ?" : "Combien êtes-vous, toi compris ?"}
             <select value={form.people} onChange={set("people")} style={field}>
               {Array.from({ length: APERO.maxPeople }, (_, i) => <option key={i} value={i + 1}>{persons(i + 1)}, {euro(APERO.price * (i + 1))}</option>)}
             </select>
           </label>
-          {info.byLink && (
+          {info.byLink && !form.gift && (
             <label style={label}>Comment veux-tu payer La Latteria ?
               <select value={form.payMethod} onChange={set("payMethod")} style={field}>
                 <option value="place">Sur place</option>
@@ -65,12 +77,12 @@ export default function AperoLatteria() {
               </select>
             </label>
           )}
-          <label style={label}>Prénom et nom<input required autoComplete="name" value={form.guestName} onChange={set("guestName")} style={field} /></label>
+          <label style={label}>{form.gift ? "Ton prénom et ton nom" : "Prénom et nom"}<input required autoComplete="name" value={form.guestName} onChange={set("guestName")} style={field} /></label>
           <label style={label}>Email<input required type="email" autoComplete="email" value={form.guestEmail} onChange={set("guestEmail")} style={field} /></label>
           <label style={label}>Mobile<input required type="tel" autoComplete="tel" value={form.guestPhone} onChange={set("guestPhone")} style={field} /></label>
-          <p style={{ fontSize: 13.5, lineHeight: 1.5, color: colors.muted }}>Ton voucher t'est envoyé par email, et à La Latteria avec ton nom et ton mobile. Tu peux l'annuler tant qu'il n'est ni payé ni utilisé.</p>
+          <p style={{ fontSize: 13.5, lineHeight: 1.5, color: colors.muted }}>{form.gift && "Un cadeau se paie d'avance, avec le lien de La Latteria. Il devient valable quand elle confirme ton paiement. "}Ton voucher t'est envoyé par email, et à La Latteria avec ton nom et ton mobile. Tu peux l'annuler tant qu'il n'est ni payé ni utilisé.</p>
           <button disabled={busy} style={{ width: "100%", background: colors.orange, color: "#fff", border: "none", borderRadius: 14, padding: 15, fontWeight: 700, fontSize: 16, cursor: "pointer", fontFamily: "inherit" }}>
-            {busy ? "Un instant…" : `Prendre un voucher pour ${persons(Number(form.people))}`}
+            {busy ? "Un instant…" : `${form.gift ? "Offrir" : "Prendre"} un voucher pour ${persons(Number(form.people))}`}
           </button>
         </form>
       )}

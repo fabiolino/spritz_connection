@@ -16,6 +16,10 @@ create table if not exists public.apero_vouchers (
   email text not null,
   phone text not null,
   pay_method text not null default 'place' check (pay_method in ('place', 'lien')),
+  gift boolean not null default false,                 -- offert : payé d'avance par lien, valable une fois le paiement confirmé
+  recipient_name text,
+  message text,
+  gift_ready_sent_at timestamptz,                     -- « ton cadeau est prêt » envoyé à l'acheteur
   paid_at timestamptz,                                -- confirmé par La Latteria
   arrived_people int check (arrived_people between 1 and 20),
   arrived_at timestamptz,                             -- rempli : le voucher a servi
@@ -23,6 +27,7 @@ create table if not exists public.apero_vouchers (
   client_email_sent_at timestamptz,
   venue_email_sent_at timestamptz,
   created_at timestamptz not null default now(),
+  check (not gift or (pay_method = 'lien' and recipient_name is not null)),
   unique (venue_id, series, seq)
 );
 create index if not exists apero_vouchers_email_idx on public.apero_vouchers (email);

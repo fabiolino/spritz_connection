@@ -32,6 +32,16 @@ export function parisDay(date = new Date()) {
   return new Date(date).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 }
 
+// États où l'on affiche le détail du montant, et où l'on peut encore payer ou annuler
+export const SHOWS_AMOUNT = ["due", "link", "gift", "paid"];
+export const PAYS_BY_LINK = ["link", "gift"];
+export const CAN_CANCEL = ["due", "link", "gift"];
+
+// Nom écrit sur le voucher : la personne qui vient
+export function voucherHolder(v) {
+  return v.gift ? `${v.recipient_name}, de la part de ${v.name}` : v.name;
+}
+
 // Ce que Claudio doit faire, en toutes lettres : la même phrase sur la page et dans les emails.
 // L'app ne voit pas les paiements faits chez La Latteria : « déjà payé » n'apparaît
 // que lorsque La Latteria l'a confirmé.
@@ -42,6 +52,7 @@ export function voucherPayment(v, today = parisDay()) {
   if (v.arrived_at) return { state: "used", total, detail, title: `Déjà utilisé le ${dayLabel(parisDay(v.arrived_at))}`, note: "Ce voucher ne peut plus servir." };
   if (v.expires_on < today) return { state: "expired", total, detail, title: "Voucher expiré", note: `Il était valable jusqu'au ${dayLabel(v.expires_on)}.` };
   if (v.paid_at) return { state: "paid", total, detail, title: `Déjà payé : ${euro(total)}`, note: "Rien à encaisser sur place." };
+  if (v.gift) return { state: "gift", total, detail, title: `Cadeau en attente de paiement : ${euro(total)}`, note: "Valable dès que La Latteria a confirmé le paiement." };
   if (v.pay_method === "lien") return { state: "link", total, detail, title: `Paiement par lien : ${euro(total)}`, note: `À vérifier par La Latteria. Si le paiement n'est pas arrivé, encaisser ${euro(total)} sur place.` };
   return { state: "due", total, detail, title: `À encaisser sur place : ${euro(total)}`, note: "Le paiement se fait directement à La Latteria." };
 }

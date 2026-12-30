@@ -2,15 +2,16 @@
 //
 // Absent = inscription valable (payée ou à régler sur place) jamais contrôlée à l'entrée,
 // en entier ou en partie. Rien n'est envoyé aux absents : la liste sert à les recontacter à la main.
+// Les règles (contrôle fiable, double inscription) sont dans _attendance.js, communes avec les espaces des lieux.
 // Si l'accueil a contrôlé moins de la moitié des personnes attendues, on ne parle pas d'absents :
 // les noms sont seulement « pas contrôlés » (control = "aucun" ou "incomplet").
 
 import { arrivedOf } from "./_checkin.js";
-import { paymentState, samePerson } from "./_venue-list.js";
+import { attendance, phoneKey } from "./_attendance.js";
+import { paymentState } from "./_venue-list.js";
 import { eveningEnd } from "../src/lib/eveningEnd.js";
 
 const HOUR = 3600 * 1000;
-const RELIABLE = 0.5;
 
 async function rows(query) {
   const { data, error } = await query;
@@ -18,7 +19,6 @@ async function rows(query) {
   return data || [];
 }
 
-const last9 = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : null; };
 const lower = (e) => String(e || "").trim().toLowerCase() || null;
 
 export async function noShows(db, eventId, now = new Date()) {
@@ -59,28 +59,19 @@ export async function noShows(db, eventId, now = new Date()) {
       byAdmin: r.checked_in_method === "admin"
     };
     person.missing = places - person.arrived;
-    person.seen = onSite.some((c) => (person.mail && person.mail === lower(c.email)) || (last9(person.phone) && last9(person.phone) === last9(c.phone)));
+    person.seen = onSite.some((c) => (person.mail && person.mail === lower(c.email)) || (phoneKey(person.phone) && phoneKey(person.phone) === phoneKey(c.phone)));
     return person;
   });
 
-  // Inscrit deux fois (réservé, puis payé en ligne) : la ligne non payée ne fait pas un absent de plus
-  const isDuplicate = (p, i) => p.payment !== "paye" && !p.arrived && people.some((o, j) =>
-    j !== i && samePerson(p, o) && (o.arrived > 0 || o.payment === "paye" || j < i));
-  const kept = people.filter((p, i) => !isDuplicate(p, i));
-
-  const sum = (key) => kept.reduce((n, p) => n + p[key], 0);
-  const expected = sum("places");
-  const arrived = sum("arrived");
+  const { statuses, ...totals } = attendance(people.map((p) => ({ ...p, state: p.payment })), event, now);
+  const only = (...wanted) => people.filter((p, i) => wanted.includes(statuses[i]));
   return {
     status: 200,
-    phase: now.getTime() < start ? "avant" : now.getTime() < end ? "pendant" : "finie",
-    control: arrived === 0 ? "aucun" : arrived < expected * RELIABLE ? "incomplet" : "ok",
-    expected,
-    arrived,
-    missing: expected - arrived,
-    duplicates: people.length - kept.length,
-    absent: kept.filter((p) => p.missing > 0),
-    present: kept.filter((p) => p.missing === 0)
+    ...totals,
+    duplicates: only("double").length,
+    unconfirmed: only("attente").map((p) => p.name),
+    absent: only("absent", "partiel"),
+    present: only("venu")
   };
 }
 

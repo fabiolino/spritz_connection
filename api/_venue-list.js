@@ -12,8 +12,8 @@
 
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { parseEmails, sendViaBrevo } from "./_email.js";
-import { doorPayment } from "./_checkin.js";
-import { nameMatches } from "./_claim-external.js";
+import { arrivedOf, doorPayment } from "./_checkin.js";
+import { attendance, samePerson, venueAttendance, venueMissing } from "./_attendance.js";
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -115,15 +115,6 @@ export function paymentState(reg, event) {
   return { state: "payer", detail: "", due: pay.due };
 }
 
-const phoneKey = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : null; };
-
-// Même nom ET même mobile ou email. Deux prénoms identiques sans coordonnées restent deux personnes.
-export function samePerson(a, b) {
-  if (!nameMatches(a.name, b.name)) return false;
-  const phone = phoneKey(a.phone);
-  return (!!phone && phone === phoneKey(b.phone)) || (!!a.mail && a.mail === b.mail);
-}
-
 // Quand la personne a donné son email : à l'inscription, ou plus tard si l'inscription vient d'une autre
 // appli (le billet, donc confirmation_sent_at, part au moment où elle laisse son email).
 const givenAt = (r) => (r.external_ref ? (r.confirmation_sent_at ? new Date(r.confirmation_sent_at).getTime() : 0) : new Date(r.created_at).getTime());
@@ -131,7 +122,7 @@ const givenAt = (r) => (r.external_ref ? (r.confirmation_sent_at ? new Date(r.co
 // La ligne la plus sûre est gardée : payée, puis sur place, puis en attente.
 const RANK = { paye: 2, payer: 1, gratuit: 1, attente: 0 };
 
-function toPeople(regs, event, profiles, emailSince) {
+function toPeople(regs, event, profiles, emailSince, now) {
   const all = regs.map((r) => ({
     name: r.guest_name || profiles[r.user_id]?.name || "Sans nom",
     phone: r.guest_phone || null,
@@ -139,18 +130,22 @@ function toPeople(regs, event, profiles, emailSince) {
     announced: emailSince !== null && givenAt(r) >= emailSince,
     places: r.quantity || 1,
     with: r.attendee_names || [],
+    arrived: arrivedOf(r),
     ...paymentState(r, event)
   }));
-  return all.map(({ mail, announced, ...p }, i) => {
+  const came = attendance(all, event, now);
+  const people = all.map(({ mail, announced, arrived, ...p }, i) => {
     // Seule une ligne NON payée peut être un doublon : deux achats payés comptent tous les deux.
     const duplicate = p.state !== "paye" && all.some((o, j) => j !== i && (RANK[o.state] > RANK[p.state] || (RANK[o.state] === RANK[p.state] && j < i)) && samePerson(all[i], o));
     return {
       ...p,
       email: announced ? mail : null,
+      noShow: venueMissing(came, i, all[i]), // places absentes, 0 tant que la soirée n'est pas finie
       duplicate,
       ...(duplicate ? { state: "verif", detail: "Peut-être inscrit deux fois, non compté", due: 0 } : {})
     };
   });
+  return { people, attendance: venueAttendance(came) };
 }
 
 function totalsOf(people) {
@@ -189,7 +184,7 @@ export async function venueList(db, body, now = new Date()) {
 
   const out = await Promise.all(events.map(async (ev) => {
     const regs = (await rows(db.from("registrations")
-      .select("user_id, guest_name, guest_phone, guest_email, quantity, attendee_names, amount, paid, paid_at, external, external_ref, option, sumup_checkout_id, created_at, confirmation_sent_at, formula_id, reservation_expires_at")
+      .select("user_id, guest_name, guest_phone, guest_email, quantity, attendee_names, amount, paid, paid_at, external, external_ref, option, sumup_checkout_id, created_at, confirmation_sent_at, formula_id, reservation_expires_at, checked_in_at, arrived_count")
       .eq("event_id", ev.id)
       .is("reservation_expired_at", null)
       .order("created_at", { ascending: true })))
@@ -197,7 +192,7 @@ export async function venueList(db, body, now = new Date()) {
     const ids = [...new Set(regs.map((r) => r.user_id).filter(Boolean))];
     const profiles = {};
     if (ids.length) for (const p of await rows(db.from("profiles").select("id, name, email").in("id", ids))) profiles[p.id] = p;
-    const people = toPeople(regs, ev, profiles, emailSince);
+    const { people, attendance: came } = toPeople(regs, ev, profiles, emailSince, now);
     const date = new Date(ev.event_date).getTime();
     const open = date + LIST_DAYS * DAY >= t;
     // Coordonnées laissées à l'accueil par une personne sans inscription à son nom (accompagnant, par exemple)
@@ -214,6 +209,7 @@ export async function venueList(db, body, now = new Date()) {
       venue: venues.find((v) => v.id === ev.venue_id).name,
       past: date + DAY / 2 < t,
       totals: totalsOf(people),
+      attendance: came,
       people: open ? people : null,
       arrivals
     };

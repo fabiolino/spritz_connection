@@ -239,7 +239,7 @@ function EventBlock({ e, past, token, onChange }) {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", borderBottom: `1px solid ${colors.border}` }}>
         {[
-          [past ? "Places" : "Arrivés / inscrits", past ? `${e.places}${e.seats ? ` / ${e.seats}` : ""}` : `${e.arrived || 0} / ${e.places}`],
+          ["Arrivés / inscrits", `${e.arrived || 0} / ${e.places}`],
           ["Réglé en prévente", euro(e.paid)],
           ["À encaisser sur place", euro(e.due)]
         ].map(([label, value], i) => (
@@ -249,7 +249,16 @@ function EventBlock({ e, past, token, onChange }) {
           </div>
         ))}
       </div>
-      {e.newcomers > 0 && (
+      {e.attendance && (
+        <div style={{ padding: "9px 16px", fontSize: 13, color: colors.ink, borderBottom: `1px solid ${colors.border}` }}>
+          {!e.attendance.reliable
+            ? "Trop peu d'arrivées ont été pointées : impossible de savoir qui était absent."
+            : e.attendance.noShows
+              ? <strong>{e.attendance.noShows} no-show{e.attendance.noShows > 1 ? "s" : ""}</strong>
+              : <strong>Tout le monde est venu.</strong>}
+        </div>
+      )}
+      {e.newcomers > 0 && !e.attendance && (
         <div style={{ padding: "9px 16px", background: "rgba(255,197,43,0.15)", fontSize: 12.5, color: colors.ink, borderBottom: `1px solid ${colors.border}` }}>
           ✨ <strong>
             {e.newcomers} personne{e.newcomers > 1 ? "s viennent" : " vient"} pour la première fois
@@ -276,6 +285,11 @@ function EventBlock({ e, past, token, onChange }) {
                   </span>
                 )}
               </div>
+              {p.noShow > 0 && (
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: colors.red, marginTop: 2 }}>
+                  No-show{p.quantity > 1 ? ` : ${p.noShow} sur ${p.quantity} places` : ""}
+                </div>
+              )}
               {p.with.length > 0 && <div style={{ fontSize: 12, color: colors.muted }}>avec {p.with.join(", ")}</div>}
               {p.detail.length > 0 && <div style={{ fontSize: 12.5, color: colors.ink, marginTop: 2 }}>{p.detail.join(" · ")}</div>}
               {p.source && <div style={{ fontSize: 11.5, color: colors.muted }}>via {p.source} · code {p.code}</div>}

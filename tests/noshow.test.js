@@ -101,3 +101,42 @@ test("accueil : un groupe incomplet se précise après l'entrée, l'annulation r
 test("numéro WhatsApp", () => {
   assert.deepEqual(["06 11 22 33 44", "+39 333 1234567", "0033611223344", "", null].map(whatsappNumber), ["33611223344", "393331234567", "33611223344", null, null]);
 });
+
+test("paiement jamais confirmé : pas attendu, donc pas absent, sauf s'il est venu", async () => {
+  const link = { option: "billet", external: true, paid: false };
+  const r = await noShows(base([here(), reg({ ...link, guest_name: "Lia" })]), "e1", AFTER);
+  assert.deepEqual([r.expected, r.missing, r.unconfirmed], [1, 0, ["Lia"]]);
+  assert.equal((await noShows(base([here({ ...link })]), "e1", AFTER)).arrived, 1);
+});
+
+test("une réservation en attente ne masque pas l'inscription valable de la même personne", async () => {
+  const same = { guest_name: "Eva", guest_email: "eva@exemple.fr" };
+  const r = await noShows(base([reg({ ...same, option: "billet" }), reg(same), here(), here()]), "e1", AFTER);
+  assert.deepEqual([r.expected, r.missing, r.duplicates], [3, 1, 1]);
+});
+
+test("espace des lieux : no-shows après la soirée seulement, et si le contrôle est fiable", async () => {
+  const { venueList } = await import("../api/_venue-list.js");
+  const { createHash } = await import("node:crypto");
+  const session = "b".repeat(64);
+  const list = async (regs, now) => {
+    const db = base(regs, {
+      app_settings: [{ key: "venue_list_open", value: "v1" }],
+      venue_sessions: [{ token_hash: createHash("sha256").update(session).digest("hex"), email: "uno@exemple.fr", expires_at: "2027-02-01T00:00:00Z" }]
+    });
+    db.tables.venues[0].contact_email = "uno@exemple.fr";
+    db.tables.events[0].approved = true;
+    return (await venueList(db, { session }, now)).events[0];
+  };
+  const regs = () => [here(), here({ quantity: 3, arrived_count: 2 }), reg({ guest_name: "Absent" })];
+  const after = await list(regs(), AFTER);
+  assert.deepEqual(after.attendance, { reliable: true, arrived: 3, noShows: 2 });
+  assert.deepEqual(after.people.map((p) => p.noShow), [0, 1, 1]);
+  const during = await list(regs(), new Date("2027-01-07T20:00:00Z"));
+  assert.deepEqual([during.attendance, during.people.map((p) => p.noShow)], [null, [0, 0, 0]]);
+  const unsure = await list([here(), reg(), reg()], AFTER);
+  assert.deepEqual([unsure.attendance, unsure.people.map((p) => p.noShow)], [{ reliable: false, arrived: 1, noShows: null }, [0, 0, 0]]);
+  // Après 7 jours, il ne reste que le nombre
+  const old = await list(regs(), new Date("2027-01-20T09:00:00Z"));
+  assert.deepEqual([old.people, old.attendance.noShows], [null, 2]);
+});

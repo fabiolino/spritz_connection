@@ -84,6 +84,9 @@ export default function AdminNoShows({ event, adminSecret }) {
               pas savoir qui était absent. Touche « Est venu·e » pour les personnes que tu as vues ; la liste des no-shows apparaît quand au moins la moitié est pointée.
             </p>
           )}
+          {data.unconfirmed.length > 0 && data.phase === "finie" && (
+            <p style={{ ...small, margin: "0 0 8px" }}>Pas comptés, car leur paiement n'a jamais été confirmé : {data.unconfirmed.join(", ")}.</p>
+          )}
           {data.expected > 0 && data.absent.length === 0 && <p style={{ ...small, margin: 0, color: colors.olive, fontWeight: 700 }}>Tout le monde est venu.</p>}
           {data.absent.map((p) => (
             <Person key={p.id} p={p} event={event} sure={sure} busy={busy === p.id} onArrived={(n) => setArrived(p, n)} />

@@ -26,7 +26,8 @@ import { rateEvent } from "./_ratings.js";
 import { clientSpace, saveClientFeedback } from "./_feedback.js";
 import { announceNewEvents, remindUpcomingEvents } from "./_announce.js";
 import { contactEventInfo, eventPhotos, saveEventContact, mediaUploadUrl, mediaRegister } from "./_contacts.js";
-import { VENUE_LIST_ACTIONS } from "./_venue-list.js";
+import { VENUE_LIST_ACTIONS, paymentState } from "./_venue-list.js";
+import { attendance, venueAttendance, venueMissing } from "./_attendance.js";
 import { qrPng, isUuid, venueCheckin, doorPayment, arrivedOf } from "./_checkin.js";
 
 const supabaseAdmin = createClient(
@@ -342,7 +343,7 @@ export default async function handler(req, res) {
       for (const ev of events || []) {
         const { data: regs } = await supabaseAdmin
           .from("registrations")
-          .select("id, user_id, guest_name, guest_phone, quantity, attendee_names, amount, paid, external, created_at, ticket_code, checked_in_at, arrived_count, source, reservation_expires_at, formula_id")
+          .select("id, user_id, guest_name, guest_phone, guest_email, option, sumup_checkout_id, paid_at, quantity, attendee_names, amount, paid, external, created_at, ticket_code, checked_in_at, arrived_count, source, reservation_expires_at, formula_id")
           .eq("event_id", ev.id)
           .is("reservation_expired_at", null)
           .or("paid.eq.true,external.eq.true")
@@ -350,9 +351,10 @@ export default async function handler(req, res) {
         const list = regs || [];
         const userIds = [...new Set(list.map((r) => r.user_id).filter(Boolean))];
         const names = {};
+        const mails = {}; // sert à repérer les doubles inscriptions, jamais transmis
         if (userIds.length) {
           const { data: profs } = await supabaseAdmin.from("profiles").select("id, name, email").in("id", userIds);
-          (profs || []).forEach((p) => (names[p.id] = p.name || (p.email ? p.email.split("@")[0] : null)));
+          (profs || []).forEach((p) => { names[p.id] = p.name || (p.email ? p.email.split("@")[0] : null); mails[p.id] = p.email; });
         }
         const regIds = list.map((r) => r.id);
         const opts = {};
@@ -362,7 +364,16 @@ export default async function handler(req, res) {
         }
         const { data: firsts } = await supabaseAdmin.rpc("sc_first_timers", { p_event: ev.id });
         const firstSet = new Set((firsts || []).map((f) => f.registration_id));
-        const participants = list.map((r) => {
+        const people = list.map((r) => ({
+          name: r.guest_name || names[r.user_id] || "—",
+          phone: r.guest_phone,
+          mail: String(r.guest_email || mails[r.user_id] || "").trim().toLowerCase() || null,
+          places: r.quantity || 1,
+          arrived: arrivedOf(r),
+          state: paymentState(r, ev).state
+        }));
+        const came = attendance(people, ev);
+        const participants = list.map((r, i) => {
           const pay = doorPayment(r, ev);
           return {
             name: r.guest_name || names[r.user_id] || "—",
@@ -379,7 +390,8 @@ export default async function handler(req, res) {
             code: r.ticket_code,
             source: r.source && r.source !== "app" ? r.source : null,
             checkedInAt: r.checked_in_at || null,
-            arrived: arrivedOf(r)
+            arrived: arrivedOf(r),
+            noShow: venueMissing(came, i, people[i])
           };
         });
         out.push({
@@ -390,6 +402,7 @@ export default async function handler(req, res) {
           venueManaged: !!ev.venue_managed,
           places: participants.reduce((n, p) => n + p.quantity, 0),
           newcomers: participants.filter((p) => p.firstTime).length,
+          attendance: venueAttendance(came),
           arrived: participants.reduce((n, p) => n + p.arrived, 0),
           paid: participants.reduce((n, p) => n + p.paid, 0),
           due: participants.reduce((n, p) => n + p.due, 0),

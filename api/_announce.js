@@ -1,15 +1,18 @@
 // Annonce automatique des nouvelles soirées par email — pas une fonction serverless.
 //
 // Toutes les heures (tâche planifiée Supabase pg_cron → POST /api/event-attendees {action:"announce"}),
-// chaque soirée publique et validée qui n'a pas encore été annoncée part en campagne Brevo
-// vers la liste « Spritz Connection » (id 11). Une soirée n'est annoncée qu'une fois
-// (events.announced_at) et seulement 30 minutes après sa création, pour laisser le temps
-// de corriger une faute. Les soirées privées et celles qui ont lieu dans moins de 6 h ne sont pas annoncées.
+// l'app regarde s'il y a des soirées publiques et validées pas encore annoncées (events.announced_at).
+// Elles partent TOUTES dans un seul email vers la liste « Spritz Connection » (id 11) :
+//  - entre 11 h et 19 h, heure de Paris ;
+//  - quand aucune nouvelle soirée n'a été créée depuis 2 h (on laisse finir la saisie) ;
+//  - jamais le jour où une autre campagne part à la même liste : l'email attend le lendemain.
+// Les soirées privées et celles qui ont lieu dans moins de 6 h ne sont pas annoncées.
 // Le lien de désinscription est géré par Brevo.
 
 const LIST_ID = Number(process.env.BREVO_SPRITZ_LIST_ID || 11);
 const SENDER_EMAIL = process.env.BREVO_CAMPAIGN_SENDER || "fabio@fabiocasilli.com"; // expéditeur validé dans Brevo
 const REPLY_TO = process.env.BREVO_REPLY_TO || "fabio@spritzconnection.fr";
+const QUIET_MS = 2 * 3600 * 1000;
 const ORANGE = "#F05A19";
 const INK = "#062B49";
 const MUTED = "#5C6B7A";
@@ -75,9 +78,9 @@ Tu reçois cet email car tu es inscrit·e à la liste Spritz Connection. <a href
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-async function brevo(path, body) {
+async function brevo(path, body, method = "POST") {
   const res = await fetch(`https://api.brevo.com/v3${path}`, {
-    method: "POST",
+    method,
     headers: { "api-key": process.env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
     body: body ? JSON.stringify(body) : undefined
   });
@@ -86,53 +89,129 @@ async function brevo(path, body) {
   return text ? JSON.parse(text) : {};
 }
 
-export async function announceNewEvents(supabaseAdmin, { dry = false } = {}) {
-  const graceIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  const soonIso = new Date(Date.now() + 6 * 3600 * 1000).toISOString();
+// Heure et jour à Paris
+function parisHour(now = Date.now()) {
+  return Number(new Date(now).toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
+}
+const parisDay = (date) => new Date(date).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+
+// Une autre campagne est-elle partie, ou prévue, aujourd'hui vers la même liste ?
+// (relance J-5, email programmé à la main dans Brevo, annonce déjà envoyée…)
+async function campaignToday(now) {
+  const { campaigns = [] } = await brevo("/emailCampaigns?limit=100&sort=desc&excludeHtmlContent=true", null, "GET");
+  const idle = ["draft", "suspended", "archive", "cancelled", "cancelling"];
+  return campaigns.find((c) => {
+    const when = c.sentDate || c.scheduledAt;
+    return when && !idle.includes(c.status) && (c.recipients?.lists || []).includes(LIST_ID) && parisDay(when) === parisDay(now);
+  });
+}
+
+// Email qui regroupe plusieurs nouvelles soirées, de la plus proche à la plus lointaine
+export function buildDigestHtml(items) {
+  const rows = items
+    .map(({ ev, price }) => {
+      const url = esc(`${appUrl()}/event/${ev.id}`);
+      return `<tr><td style="padding:16px 24px;border-bottom:1px solid #D9DEE3">
+<div style="font-size:14px;font-weight:700;color:#C8430B">${esc(parisDate(ev.event_date))}</div>
+<div style="font-size:19px;font-weight:800;line-height:1.3;margin:4px 0">${esc(ev.title)}</div>
+${ev.address ? `<div style="font-size:14px;line-height:1.5">${esc(ev.address)}</div>` : ""}
+${price ? `<div style="font-size:14px;line-height:1.5">${esc(price)}</div>` : ""}
+<a href="${url}" style="display:inline-block;margin-top:8px;color:#C8430B;font-weight:700;font-size:15px">Réserver ma place</a>
+</td></tr>`;
+    })
+    .join("\n");
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#ffffff;font-family:Helvetica,Arial,sans-serif;color:${INK}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" style="padding:16px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="background:${INK};color:#ffffff;padding:20px 24px;border-bottom:5px solid ${ORANGE}">
+<div style="font-size:12px;letter-spacing:2px;text-transform:uppercase">Spritz Connection</div>
+<div style="font-size:23px;font-weight:800;line-height:1.25;margin-top:6px">${items.length} nouvelles soirées</div></td></tr>
+<tr><td style="padding:20px 24px 4px;font-size:16px;line-height:1.6">Ciao ! Voici les nouvelles dates. Choisis la tienne et réserve dans l'app.</td></tr>
+${rows}
+<tr><td align="center" style="padding:24px"><a href="${appUrl()}" style="display:inline-block;background:${ORANGE};color:#ffffff;border-radius:12px;padding:14px 26px;font-weight:700;font-size:16px;text-decoration:none">Voir toutes les soirées</a></td></tr>
+<tr><td style="padding:16px 24px 24px;font-size:12px;color:${MUTED};line-height:1.5;border-top:1px solid #D9DEE3">
+Une question ? <a href="https://wa.me/33685563062" style="color:#1DA851;font-weight:700;text-decoration:none">Écris-nous sur WhatsApp</a><br>
+A presto ! Fabio, Spritz Connection<br><br>
+Tu reçois cet email car tu es inscrit·e à la liste Spritz Connection. <a href="{{ unsubscribe }}" style="color:${MUTED}">Se désinscrire</a>
+</td></tr></table></td></tr></table></body></html>`;
+}
+
+function announceContent(items) {
+  if (items.length > 1) {
+    const days = items.map(({ ev }) => new Date(ev.event_date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" }));
+    return {
+      name: `Nouvelles soirées — ${items.length} dates, du ${days[0]} au ${days.at(-1)}`,
+      subject: `${items.length} nouvelles soirées à réserver 🍹`,
+      previewText: [...new Set(items.map(({ ev }) => ev.title))].slice(0, 3).join(", "),
+      htmlContent: buildDigestHtml(items)
+    };
+  }
+  const [{ ev, price }] = items;
+  const day = new Date(ev.event_date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
+  return {
+    name: `Nouvelle soirée — ${ev.title} (${day})`,
+    subject: `Nouvelle soirée : ${ev.title}, ${day} 🍹`,
+    previewText: price ? `${price} — réserve ta place dans l'app` : "Réserve ta place dans l'app",
+    htmlContent: buildAnnounceHtml(ev, price)
+  };
+}
+
+export async function announceNewEvents(supabaseAdmin, { dry = false, now = Date.now() } = {}) {
   const { data: events, error } = await supabaseAdmin
     .from("events")
     .select("id, title, description, event_date, address, category, cover_photo_url, is_free, price_member, price_nonmember, visibility, created_at")
     .eq("approved", true)
     .is("announced_at", null)
-    .lte("created_at", graceIso)
-    .gte("event_date", soonIso)
-    .order("event_date", { ascending: true })
-    .limit(3);
+    .gte("event_date", new Date(now + 6 * 3600 * 1000).toISOString())
+    .order("event_date", { ascending: true });
   if (error) throw error;
+
   const out = [];
+  const pending = [];
   for (const ev of events || []) {
-    if (ev.visibility === "private") {
-      if (!dry) await supabaseAdmin.from("events").update({ announced_at: new Date().toISOString() }).eq("id", ev.id);
-      out.push({ event: ev.title, skipped: "privée" });
+    if (ev.visibility !== "private") {
+      pending.push(ev);
       continue;
     }
-    if (dry) {
-      out.push({ event: ev.title, wouldSend: true });
-      continue;
-    }
-    // « Réservation » de l'annonce pour ne jamais l'envoyer deux fois
-    const { data: claimed } = await supabaseAdmin.from("events").update({ announced_at: new Date().toISOString() }).eq("id", ev.id).is("announced_at", null).select("id");
-    if (!claimed || !claimed.length) continue;
-    try {
-      const price = await priceLine(supabaseAdmin, ev);
-      const day = new Date(ev.event_date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
-      const campaign = await brevo("/emailCampaigns", {
-        name: `Nouvelle soirée — ${ev.title} (${day})`,
-        subject: `Nouvelle soirée : ${ev.title}, ${day} 🍹`,
-        previewText: price ? `${price} — réserve ta place dans l'app` : "Réserve ta place dans l'app",
-        sender: { name: "Spritz Connection", email: SENDER_EMAIL },
-        replyTo: REPLY_TO,
-        htmlContent: buildAnnounceHtml(ev, price),
-        recipients: { listIds: [LIST_ID] }
-      });
-      await brevo(`/emailCampaigns/${campaign.id}/sendNow`);
-      out.push({ event: ev.title, campaignId: campaign.id });
-    } catch (err) {
-      console.error("Annonce non envoyée:", err);
-      // On libère pour réessayer à la prochaine heure
-      await supabaseAdmin.from("events").update({ announced_at: null }).eq("id", ev.id);
-      out.push({ event: ev.title, error: String(err.message || err) });
-    }
+    if (!dry) await supabaseAdmin.from("events").update({ announced_at: new Date(now).toISOString() }).eq("id", ev.id);
+    out.push({ event: ev.title, skipped: "privée" });
+  }
+  if (!pending.length) return out;
+  if (dry) return [...out, ...pending.map((ev) => ({ event: ev.title, wouldSend: true }))];
+
+  const hour = parisHour(now);
+  if (hour < 11 || hour >= 19) return [...out, { waiting: pending.length, reason: "hors horaires d'envoi (11h-19h)" }];
+  if (pending.some((ev) => new Date(ev.created_at).getTime() > now - QUIET_MS)) return [...out, { waiting: pending.length, reason: "saisie en cours" }];
+  let other;
+  try {
+    other = await campaignToday(now);
+  } catch (err) {
+    console.warn("Annonce remise à l'heure suivante, Brevo ne répond pas:", err.message);
+    return [...out, { waiting: pending.length, reason: "campagnes Brevo illisibles" }];
+  }
+  if (other) return [...out, { waiting: pending.length, reason: `campagne ${other.id} déjà prévue aujourd'hui` }];
+
+  // « Réservation » de l'annonce pour ne jamais l'envoyer deux fois
+  const { data: claimed, error: claimError } = await supabaseAdmin
+    .from("events")
+    .update({ announced_at: new Date(now).toISOString() })
+    .in("id", pending.map((ev) => ev.id))
+    .is("announced_at", null)
+    .select("id");
+  if (claimError) throw claimError;
+  const mine = new Set((claimed || []).map((r) => r.id));
+  const batch = pending.filter((ev) => mine.has(ev.id));
+  if (!batch.length) return out;
+  try {
+    const items = [];
+    for (const ev of batch) items.push({ ev, price: await priceLine(supabaseAdmin, ev) });
+    const campaignId = await sendListCampaign(announceContent(items));
+    out.push(...batch.map((ev) => ({ event: ev.title, campaignId })));
+  } catch (err) {
+    console.error("Annonce non envoyée:", err);
+    // On libère pour réessayer à la prochaine heure
+    await supabaseAdmin.from("events").update({ announced_at: null }).in("id", [...mine]);
+    out.push({ error: String(err.message || err), events: batch.map((ev) => ev.title) });
   }
   return out;
 }
@@ -141,10 +220,6 @@ export async function announceNewEvents(supabaseAdmin, { dry = false } = {}) {
 // environ 5 jours avant (entre 5 jours et 24 h avant), si elle n'est pas complète.
 // Une seule relance par soirée (events.reminded_at), envoyée en journée (10h-19h, heure de Paris),
 // jamais moins de 3 jours après l'annonce pour ne pas envoyer deux emails trop rapprochés.
-function parisHour() {
-  return Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }));
-}
-
 export async function remindUpcomingEvents(supabaseAdmin, { dry = false } = {}) {
   const h = parisHour();
   if (!dry && (h < 10 || h >= 19)) return [{ skipped: "hors horaires d'envoi (10h-19h)" }];
@@ -203,14 +278,14 @@ export async function remindUpcomingEvents(supabaseAdmin, { dry = false } = {}) 
 }
 
 // Campagne générique vers la liste « Spritz Connection » (utilisée pour les nouveautés de l'app)
-export async function sendListCampaign({ name, subject, previewText, html, tag }) {
+export async function sendListCampaign({ name, subject, previewText, html, htmlContent = html }) {
   const campaign = await brevo("/emailCampaigns", {
     name,
     subject,
     previewText,
     sender: { name: "Spritz Connection", email: SENDER_EMAIL },
     replyTo: REPLY_TO,
-    htmlContent: html,
+    htmlContent,
     recipients: { listIds: [LIST_ID] }
   });
   await brevo(`/emailCampaigns/${campaign.id}/sendNow`);

@@ -13,6 +13,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { parseEmails, sendViaBrevo } from "./_email.js";
+import { EXTERNAL_SOURCE_LABEL, isPendingImport } from "./_external.js";
 import { buildVenueRecap, loadEventRows, parisParts, parisTomorrow, RECAP_HOUR } from "./_notify.js";
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -59,7 +60,9 @@ export default async function handler(req, res) {
         continue;
       }
       const rows = await loadEventRows(supabaseAdmin, event.id);
-      const content = buildVenueRecap({ event, venueName: venue.name, rows });
+      const { data: imported } = await supabaseAdmin.from("registrations").select("quantity, paid, external, source").eq("event_id", event.id).eq("source", EXTERNAL_SOURCE_LABEL);
+      const pending = (imported || []).filter(isPendingImport).reduce((n, r) => n + (r.quantity || 1), 0);
+      const content = buildVenueRecap({ event, venueName: venue.name, rows, pending });
       if (dry) {
         out.events.push({ event: event.title, to: email, cc: parseEmails(venue.notify_cc, [email]), participants: rows.length, subject: content.subject });
         continue;

@@ -157,7 +157,7 @@ export async function loadEventRows(supabaseAdmin, eventId) {
 }
 
 // Email du lieu : récapitulatif du jour J
-export function buildVenueRecap({ event, venueName, rows }) {
+export function buildVenueRecap({ event, venueName, rows, pending = 0 }) {
   const places = rows.reduce((n, r) => n + (r.reg.quantity || 1), 0);
   const subject = `Récap ${event.title} — ${parisLabel(event.event_date)} (${places} place${places > 1 ? "s" : ""})`;
   const intro = `<p style="margin:0 0 6px">Bonjour,</p><p style="margin:0 0 6px">Voici la liste à jour des participants de <strong>${esc(event.title)}</strong>${venueName ? ` chez ${esc(venueName)}` : ""}, ${esc(parisLabel(event.event_date))}.</p><p style="margin:0;color:${MUTED};font-size:13px">Les mobiles servent uniquement à joindre un participant en cas de problème. Les inscriptions suivantes vous seront envoyées au fur et à mesure, avec le tableau à jour.</p>`;
@@ -165,8 +165,9 @@ export function buildVenueRecap({ event, venueName, rows }) {
   const welcome = newcomers
     ? `<p style="margin:8px 0 0;font-size:13px">✨ <strong>${newcomers} personne${newcomers > 1 ? "s viennent" : " vient"} pour la première fois</strong> (repère « 1re fois ») : un accueil chaleureux fait toute la différence.</p>`
     : "";
-  const html = wrap(`Récap — ${event.title}`, intro + welcome, rows.length ? participantsTable(rows, { withEmail: false }) : `<p>Aucune inscription pour le moment.</p>`);
-  const text = [`Récap ${event.title} — ${parisLabel(event.event_date)}`, "", rows.length ? textTable(rows, { withEmail: false }) : "Aucune inscription pour le moment.", "", "Spritz Connection"].join("\n");
+  const waiting = pending ? `${pending} autre${pending > 1 ? "s" : ""} personne${pending > 1 ? "s" : ""} ${pending > 1 ? "n'ont" : "n'a"} pas encore validé ${pending > 1 ? "leur" : "sa"} place : non comptée${pending > 1 ? "s" : ""} dans cette liste.` : "";
+  const html = wrap(`Récap — ${event.title}`, intro + welcome + (waiting ? `<p style="margin:8px 0 0;font-size:13px">${waiting}</p>` : ""), rows.length ? participantsTable(rows, { withEmail: false }) : `<p>Aucune inscription pour le moment.</p>`);
+  const text = [`Récap ${event.title} — ${parisLabel(event.event_date)}`, "", rows.length ? textTable(rows, { withEmail: false }) : "Aucune inscription pour le moment.", waiting, "", "Spritz Connection"].join("\n");
   return { subject, html, text };
 }
 

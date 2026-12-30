@@ -190,12 +190,14 @@ export default function Ticket() {
         <>
           <div style={{ textAlign: "center", marginBottom: 18 }}>
             <CheckCircle2 size={40} color={colors.olive} />
-            <h2 style={{ fontFamily: fonts.display, fontSize: 24, margin: "10px 0 6px" }}>Grazie mille ! 🍹</h2>
+            <h2 style={{ fontFamily: fonts.display, fontSize: 24, margin: "10px 0 6px" }}>{ticket.awaitingPayment ? "Plus qu'une étape" : "Grazie mille ! 🍹"}</h2>
             <p style={{ fontSize: 13.5, color: colors.muted, lineHeight: 1.5, margin: 0 }}>
               {isMembership
                 ? "Ton adhésion est bien payée. Ton statut membre sera activé très vite — bienvenue dans la famille Spritz Connection !"
+                : ticket.awaitingPayment
+                ? `Règle ${formatEuro(ticket.amount)} avec le bouton ci-dessous pour valider ta place. Ton billet t'arrive par email dès que le paiement est confirmé.`
                 : ticket.external && !ticket.paid
-                ? `Ta réservation est enregistrée ! Il ne reste plus qu'à régler ${formatEuro(ticket.amount)} via SumUp. Montre ensuite cette confirmation à l'entrée.`
+                ? `Ta place est réservée${quantity > 1 ? ` pour ${quantity} personnes` : ""}. Tu règles ${formatEuro(ticket.amount)} sur place, à l'accueil. Montre ce QR code en arrivant.`
                 : isFree
                 ? `Ton inscription${quantity > 1 ? ` pour ${quantity} personnes` : ""} est confirmée. Montre ce QR code à l'entrée, on a hâte de vous voir !`
                 : `Ton paiement est confirmé${quantity > 1 ? ` pour ${quantity} personnes` : ""}. Montre ce billet à l'entrée, on a hâte de ${quantity > 1 ? "vous" : "te"} voir !`}
@@ -207,7 +209,7 @@ export default function Ticket() {
             <div style={{ marginTop: 6 }}><a href="/conditions" style={{ color: colors.orange, fontWeight: 700 }}>Consulter les conditions de réservation</a></div>
           </div>
 
-          {ticket.external && !ticket.paid && ticket.event?.sumup_link && (
+          {ticket.awaitingPayment && ticket.event?.sumup_link && (
             <a
               href={ticket.event.sumup_link}
               target="_blank"
@@ -311,12 +313,12 @@ export default function Ticket() {
               ) : (
                 <>
                   <div style={{ fontSize: 11, color: colors.muted, textTransform: "uppercase", letterSpacing: 1.5 }}>
-                    {isMembership ? "Code" : "QR code à présenter à l'entrée"}
+                    {isMembership ? "Code" : ticket.awaitingPayment ? "Ton QR code arrive après le paiement" : "QR code à présenter à l'entrée"}
                   </div>
-                  {!isMembership && <TicketQr id={ticket.id} />}
+                  {!isMembership && !ticket.awaitingPayment && <TicketQr id={ticket.id} />}
                 </>
               )}
-              <div style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>{isMembership ? "" : "Code de secours"}</div>
+              <div style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>{isMembership || ticket.awaitingPayment ? "" : "Code de secours"}</div>
               <div style={{ fontFamily: "ui-monospace, Menlo, monospace", fontSize: isMembership ? 38 : 24, fontWeight: 800, letterSpacing: isMembership ? 6 : 4, color: colors.ink, margin: "2px 0 6px" }}>
                 {ticket.code}
               </div>
@@ -366,7 +368,7 @@ export default function Ticket() {
                     padding: "4px 12px"
                   }}
                 >
-                  <Clock size={13} /> Réservé — paiement via SumUp
+                  <Clock size={13} /> {ticket.awaitingPayment ? "En attente de ton paiement" : "Réservé — à régler sur place"}
                 </div>
               )}
             </div>

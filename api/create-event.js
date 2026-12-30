@@ -7,6 +7,7 @@ import { notifyWaitlist } from "./_waitlist.js";
 import { notifyNewPublicEvent } from "./_push.js";
 import { createClient } from "@supabase/supabase-js";
 import { geocodeAddress } from "./_geocode.js";
+import { sendRegistrationEmail } from "./_email.js";
 import { confirmExternalPayment } from "./_registration.js";
 
 const supabaseAdmin = createClient(
@@ -240,6 +241,7 @@ async function handleVenue(req, res) {
       // Accepté même après l'expiration de la réservation (les places sont alors recomptées)
       const result = await confirmExternalPayment(supabaseAdmin, reg.id);
       if (result.error) return res.status(result.status || 400).json({ error: result.error });
+      if (result.viaLink) await sendRegistrationEmail(supabaseAdmin, reg.id, { force: true }); // le billet part seulement maintenant
       return res.status(200).json({ ok: true, ...result });
     }
     const { error } = await supabaseAdmin

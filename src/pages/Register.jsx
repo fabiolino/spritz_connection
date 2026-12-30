@@ -31,6 +31,7 @@ export default function Register() {
   const [error, setError] = useState("");
   const [availableReferralCredits, setAvailableReferralCredits] = useState(0);
   const [useReferralCredit, setUseReferralCredit] = useState(false);
+  const [payMode, setPayMode] = useState(""); // "online" (prévente) ou "onsite" (prix du jour J)
   const [gift, setGift] = useState(null); // bon cadeau vérifié : { code, value, label }
 
   useEffect(() => {
@@ -105,9 +106,37 @@ export default function Register() {
   const total = Math.round((entryTotal - referralDiscount + optionsTotal + (withMembership ? MEMBERSHIP_PRICE : 0)) * 100) / 100;
   const giftSplit = splitWithGift(total, gift?.value);
   const toPay = gift ? giftSplit.toPay : total;
+  // Payer sur place : prix du jour J, sans bon cadeau ni entrée offerte
+  const canPayOnsite = !event.is_free && !event.venue_managed;
+  const mode = canPayOnsite ? payMode : "online";
+  const onSite = mode === "onsite";
+  const optionPrice = (o) => (onSite ? Number(o.onsite_price) || Number(o.price) || 0 : Number(o.price) || 0);
+  const onsiteEntry = formulaMode ? 0 : (Number(event.price_nonmember) || Number(event.price_member) || 0) * group.quantity;
+  const onsiteToPay = Math.round((onsiteEntry + onsiteTotal) * 100) / 100;
+  // Prix de départ affichés dans le choix du paiement
+  const onlineFrom = formulaMode ? Math.min(...eventOptions.map((o) => Number(o.price) || 0)) : onlineEntryPrice(event, isMember);
+  const onsiteFrom = formulaMode
+    ? Math.min(...eventOptions.map((o) => Number(o.onsite_price) || Number(o.price) || 0))
+    : Number(event.price_nonmember) || Number(event.price_member) || 0;
+  const shownTotal = onSite ? onsiteToPay : total;
   const option = withMembership ? "both" : "billet";
 
+  function choosePayMode(next) {
+    setPayMode(next);
+    setError("");
+    if (next === "onsite") {
+      setGift(null);
+      setUseReferralCredit(false);
+      setAddMembership(false);
+    }
+  }
+
   async function handlePay() {
+    if (!mode) {
+      setError("Choisis d'abord comment tu veux payer.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (formulaMode && people < 1) {
       setError("Choisis au moins une formule.");
       return;
@@ -122,14 +151,14 @@ export default function Register() {
     try {
       await startCheckout({
         eventId: id,
-        option,
+        option: onSite ? "sur-place" : option,
         optionQuantities: Object.fromEntries(chosenOptions.map((o) => [o.id, optionQty[o.id]])),
-        useReferralCredit: applyReferralCredit,
+        useReferralCredit: !onSite && applyReferralCredit,
         ...(gift && total > 0 ? { giftCode: gift.code } : {}),
         ...groupPayload(group, user)
       });
     } catch (err) {
-      setError(err.message || "Le paiement n'a pas pu démarrer.");
+      setError(err.message || (onSite ? "La réservation n'a pas abouti." : "Le paiement n'a pas pu démarrer."));
       setLoading(false);
     }
   }
@@ -144,7 +173,46 @@ export default function Register() {
         <i style={{ display: "inline-block", width: 30, height: 6, background: colors.orange, borderRadius: 99, transform: "rotate(-6deg)" }} />
       </div>
 
-      {!formulaMode && (
+      {canPayOnsite ? (
+        <fieldset style={{ border: "none", padding: 0, margin: "0 0 20px" }}>
+          <legend style={{ fontSize: 15, fontWeight: 700, marginBottom: 8, padding: 0, fontFamily: fonts.display }}>Comment veux-tu payer ?</legend>
+          {[
+            ["online", "Je paie en ligne", "Prix réduit, paiement maintenant.", onlineFrom],
+            ["onsite", "Je paie sur place", "Prix du jour, à régler à l'accueil.", onsiteFrom]
+          ].map(([key, title, detail, from]) => (
+            <label
+              key={key}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                border: `1.5px solid ${mode === key ? colors.orange : colors.border}`,
+                background: mode === key ? "rgba(240,90,25,0.08)" : colors.surface,
+                borderRadius: 12,
+                padding: "12px 14px",
+                marginBottom: 8,
+                cursor: "pointer"
+              }}
+            >
+              <input
+                type="radio"
+                name="payMode"
+                checked={mode === key}
+                onChange={() => choosePayMode(key)}
+                style={{ width: 20, height: 20, margin: 0, accentColor: colors.orange, flexShrink: 0 }}
+              />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 14.5, fontWeight: 700 }}>{title}</span>
+                <span style={{ display: "block", fontSize: 12.5, color: colors.muted, marginTop: 1 }}>{detail}</span>
+              </span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: colors.navy, whiteSpace: "nowrap" }}>
+                {formulaMode || eventOptions.length > 0 ? "dès " : ""}{formatEuro(from)}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        !formulaMode && (
       <div
         style={{
           display: "flex",
@@ -174,13 +242,14 @@ export default function Register() {
           )}
         </div>
       </div>
+      )
       )}
 
       {formulaMode && (
         <div style={{ marginBottom: 20 }}>
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 2, fontFamily: fonts.display }}>Choisis ta formule</div>
           <div style={{ fontSize: 11.5, color: colors.muted, marginBottom: 8, lineHeight: 1.4 }}>
-            Une ligne par personne : indique combien de personnes prennent chaque formule. Le prix de prévente est celui que tu paies ici, le prix sur place est celui du jour J.
+            Une ligne par personne : indique combien de personnes prennent chaque formule.
           </div>
           {eventOptions.map((o) => {
             const qty = optionQty[o.id] || 0;
@@ -203,15 +272,20 @@ export default function Register() {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3 }}>{o.label}</div>
                   <div style={{ fontSize: 13, marginTop: 3 }}>
-                    <strong style={{ color: colors.orange }}>{formatEuro(o.price)}</strong>
-                    <span style={{ color: colors.muted }}> en prévente</span>
-                    {onsite > Number(o.price) && (
-                      <span style={{ color: colors.muted }}> · {formatEuro(onsite)} sur place</span>
+                    {mode ? (
+                      <>
+                        <strong style={{ color: colors.orange }}>{formatEuro(optionPrice(o))}</strong>
+                        <span style={{ color: colors.muted }}>{onSite ? " sur place" : " en ligne"}</span>
+                      </>
+                    ) : (
+                      <span style={{ color: colors.muted }}>
+                        {formatEuro(o.price)} en ligne{onsite > Number(o.price) ? ` · ${formatEuro(onsite)} sur place` : ""}
+                      </span>
                     )}
                   </div>
                   {qty > 1 && (
                     <div style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>
-                      {qty} × {formatEuro(o.price)} = {formatEuro(Number(o.price) * qty)}
+                      {qty} × {formatEuro(optionPrice(o))} = {formatEuro(optionPrice(o) * qty)}
                     </div>
                   )}
                 </div>
@@ -241,7 +315,7 @@ export default function Register() {
           user={user}
           seatsLeft={seatsLeft}
           requireEmail
-          unitLabel="un seul paiement"
+          unitLabel={onSite ? "un seul billet" : "un seul paiement"}
           hideQuantity={formulaMode}
           privateEvent={event.visibility === "private"}
           onLogin={() => navigate(`/login?next=${encodeURIComponent(`/event/${id}/register`)}`)}
@@ -274,13 +348,13 @@ export default function Register() {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 600 }}>{o.label}</div>
                   <div style={{ fontSize: 13, marginTop: 2 }}>
-                    {Number(o.onsite_price) > Number(o.price) && (
+                    {!onSite && Number(o.onsite_price) > Number(o.price) && (
                       <span style={{ textDecoration: "line-through", color: colors.muted, marginRight: 6 }}>
                         {formatEuro(o.onsite_price)}
                       </span>
                     )}
-                    <strong style={{ color: colors.orange }}>{formatEuro(o.price)}</strong>
-                    {qty > 1 && <span style={{ color: colors.muted }}> · {formatEuro(Number(o.price) * qty)}</span>}
+                    <strong style={{ color: colors.orange }}>{formatEuro(optionPrice(o))}</strong>
+                    {qty > 1 && <span style={{ color: colors.muted }}> · {formatEuro(optionPrice(o) * qty)}</span>}
                   </div>
                 </div>
                 <Stepper value={qty} min={0} max={Math.max(20, group.quantity * 3)} onChange={(n) => setOptionQty((p) => ({ ...p, [o.id]: n }))} label={o.label} />
@@ -290,7 +364,7 @@ export default function Register() {
         </div>
       )}
 
-      {availableReferralCredits > 0 && (
+      {mode === "online" && availableReferralCredits > 0 && (
         <div
           onClick={() => setUseReferralCredit((v) => !v)}
           style={{
@@ -321,7 +395,7 @@ export default function Register() {
         </div>
       )}
 
-      {user && !isMember && !ADVANCE_PRICE_FOR_ALL && !formulaMode && (
+      {mode === "online" && user && !isMember && !ADVANCE_PRICE_FOR_ALL && !formulaMode && (
         <div
           onClick={() => setAddMembership((v) => !v)}
           style={{
@@ -360,8 +434,8 @@ export default function Register() {
           Total{formulaMode ? (people > 0 ? ` · ${people} personne${people > 1 ? "s" : ""}` : "") : group.quantity > 1 ? ` · ${group.quantity} personnes` : ""}
           {!formulaMode && group.quantity > 1 && (
             <span style={{ display: "block", fontSize: 11.5, fontWeight: 500, color: colors.muted }}>
-              Entrées {formatEuro(entryTotal)}
-              {optionsTotal > 0 ? ` + options ${formatEuro(optionsTotal)}` : ""}
+              Entrées {formatEuro(onSite ? onsiteEntry : entryTotal)}
+              {optionsTotal > 0 ? ` + options ${formatEuro(onSite ? onsiteTotal : optionsTotal)}` : ""}
             </span>
           )}
           {formulaMode &&
@@ -371,22 +445,22 @@ export default function Register() {
               </span>
             ))}
         </span>
-        <span>{formatEuro(total)}</span>
+        <span>{mode ? formatEuro(shownTotal) : ""}</span>
       </div>
-      {formulaMode && onsiteTotal > optionsTotal && (
+      {mode === "online" && formulaMode && onsiteTotal > optionsTotal && (
         <p style={{ fontSize: 12, color: colors.olive, fontWeight: 600, padding: "0 4px", margin: "-6px 0 14px" }}>
           Tu économises {formatEuro(onsiteTotal - optionsTotal)} par rapport au prix sur place ({formatEuro(onsiteTotal)}).
         </p>
       )}
 
-      {!event.is_free && !event.venue_managed && (
+      {mode === "online" && !event.is_free && !event.venue_managed && (
         <GiftCodeField gift={gift} onChange={setGift} split={total > 0 ? giftSplit : null} />
       )}
 
       {error && <p style={{ color: colors.red, fontSize: 13, marginBottom: 10 }}>{error}</p>}
 
       <button
-        onClick={handlePay}
+        onClick={() => handlePay()}
         disabled={loading || seatsLeft === 0 || (formulaMode && people < 1)}
         style={{
           width: "100%",
@@ -405,19 +479,31 @@ export default function Register() {
           boxShadow: "0 4px 12px rgba(232,95,38,0.3)"
         }}
       >
-        {toPay === 0 ? <Gift size={15} /> : <Lock size={15} />}{" "}
+        {onSite || !mode ? null : toPay === 0 ? <Gift size={15} /> : <Lock size={15} />}{" "}
         {seatsLeft === 0
           ? "Complet"
           : loading
           ? "Confirmation…"
           : formulaMode && people < 1
           ? "Choisis au moins une formule"
+          : !mode
+          ? "Choisis comment payer"
+          : onSite
+          ? `Réserver et payer ${formatEuro(onsiteToPay)} sur place`
           : total === 0
           ? "Confirmer mon inscription gratuite"
           : toPay === 0
           ? "Réserver avec mon bon cadeau"
           : `Payer ${formatEuro(toPay)} en ligne`}
       </button>
+
+      {mode && total > 0 && (
+        <p style={{ fontSize: 12.5, color: colors.muted, lineHeight: 1.5, textAlign: "center", margin: "12px 4px 0" }}>
+          {onSite
+            ? "Ta place est validée tout de suite. Si tu ne peux plus venir, préviens-nous : elle servira à quelqu'un d'autre."
+            : "Ta place est validée dès que ton paiement en ligne est confirmé."}
+        </p>
+      )}
     </div>
   );
 }

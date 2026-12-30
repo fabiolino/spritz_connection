@@ -71,7 +71,7 @@ export default function MyTickets() {
             {" · "}
             <span style={{ fontFamily: "ui-monospace, Menlo, monospace", fontWeight: 700, color: colors.ink }}>{t.code}</span>
             {(t.quantity || 1) > 1 && <span> · {t.quantity} pers.</span>}
-            {!t.paid && t.external && <span style={{ color: "#9A6B00" }}> · réservé</span>}
+            {!t.paid && t.external && <span style={{ color: "#9A6B00" }}> · {t.code ? "à régler sur place" : "paiement en attente"}</span>}
           </div>
         </div>
         <ChevronRight size={18} color={colors.muted} />

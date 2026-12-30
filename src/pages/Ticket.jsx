@@ -6,6 +6,7 @@ import { colors, fonts } from "../lib/theme";
 import { NotifyPrompt } from "../components/Notifications.jsx";
 import { InstallAppPrompt } from "../components/InstallAppPrompt.jsx";
 import { RescheduleTicket } from "../components/RescheduleTicket.jsx";
+import SospesoTicket from "../components/SospesoTicket.jsx";
 import WhatsAppContact from "../components/WhatsAppContact.jsx";
 import QRCode from "qrcode";
 
@@ -196,6 +197,8 @@ export default function Ticket() {
                 ? "Ton adhésion est bien payée. Ton statut membre sera activé très vite — bienvenue dans la famille Spritz Connection !"
                 : ticket.external && !ticket.paid
                 ? `Ta réservation est enregistrée ! Il ne reste plus qu'à régler ${formatEuro(ticket.amount)} via SumUp. Montre ensuite cette confirmation à l'entrée.`
+                : ticket.sospeso
+                ? "Ta place est déjà payée. Montre ce QR code à l'entrée, on a hâte de te voir !"
                 : isFree
                 ? `Ton inscription${quantity > 1 ? ` pour ${quantity} personnes` : ""} est confirmée. Montre ce QR code à l'entrée, on a hâte de vous voir !`
                 : `Ton paiement est confirmé${quantity > 1 ? ` pour ${quantity} personnes` : ""}. Montre ce billet à l'entrée, on a hâte de ${quantity > 1 ? "vous" : "te"} voir !`}
@@ -203,8 +206,10 @@ export default function Ticket() {
           </div>
 
           <div style={{ background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "12px 14px", marginBottom: 14, fontSize: 12.5, lineHeight: 1.5, color: colors.muted }}>
-            Ce billet est ton justificatif de réservation. Il peut être cédé à une autre personne ou reporté une seule fois sur une autre soirée au même lieu et au même tarif, selon les conditions applicables. Conserve-le et présente-le en cas de demande.
-            <div style={{ marginTop: 6 }}><a href="/conditions" style={{ color: colors.orange, fontWeight: 700 }}>Consulter les conditions de réservation</a></div>
+            {ticket.sospeso
+              ? "Cette place t'est offerte. Elle ne se cède pas et ne se reporte pas : si tu as un empêchement, rends-la ci-dessous et une autre personne en profitera."
+              : "Ce billet est ton justificatif de réservation. Il peut être cédé à une autre personne ou reporté une seule fois sur une autre soirée au même lieu et au même tarif, selon les conditions applicables. Conserve-le et présente-le en cas de demande."}
+            <div style={{ marginTop: 6 }}><a href={ticket.sospeso ? "/conditions#sospeso" : "/conditions"} style={{ color: colors.orange, fontWeight: 700 }}>Consulter les conditions de réservation</a></div>
           </div>
 
           {ticket.external && !ticket.paid && ticket.event?.sumup_link && (
@@ -371,7 +376,8 @@ export default function Ticket() {
               )}
             </div>
 
-            {!isFree && (
+            {ticket.sospeso && <p style={{ textAlign: "center", fontSize: 13, margin: 0, padding: "4px 18px 16px" }}>{ticket.options.map((o) => o.label).join(", ")}</p>}
+            {!isFree && !ticket.sospeso && (
             <div style={{ padding: "12px 18px 16px", fontSize: 13 }}>
               {!isMembership && entryAmount > 0.004 && (
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0" }}>
@@ -405,6 +411,12 @@ export default function Ticket() {
                 <span>{ticket.paid ? "Total payé" : "Total à régler"}</span>
                 <span>{formatEuro(ticket.amount)}</span>
               </div>
+              {ticket.sospesiGiven > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0 0", color: colors.muted }}>
+                  <span>+ {ticket.sospesiGiven} Spritz Sospeso {ticket.sospesiGiven > 1 ? "offerts" : "offert"}</span>
+                  <span>{formatEuro(ticket.sospesiAmount)}</span>
+                </div>
+              )}
               {ticket.giftAmount > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0 0", color: colors.muted }}>
                   <span>réglé par bon cadeau</span>
@@ -422,7 +434,9 @@ export default function Ticket() {
             )}
           </div>
 
-          {ticket.paid && !isFree && (
+          {ticket.sospeso && <SospesoTicket ticket={ticket} onReturned={() => setIsCancelled(true)} />}
+
+          {ticket.paid && !isFree && !ticket.sospeso && (
             <div style={{ textAlign: "center", marginTop: 12 }} className="no-print">
               <button
                 onClick={() => window.print()}
@@ -457,7 +471,7 @@ export default function Ticket() {
               : "Tu retrouveras ce billet à tout moment dans « Mon compte › Mes billets »."}
           </p>
 
-          {!isMembership && ticket.paid && !isFree && ticket.event && new Date(ticket.event.event_date) > new Date() && (
+          {!isMembership && ticket.paid && !isFree && !ticket.sospeso && ticket.event && new Date(ticket.event.event_date) > new Date() && (
             <RescheduleTicket registrationId={ticket.id} onMoved={() => setReloadKey((k) => k + 1)} style={{ marginTop: 14 }} />
           )}
 

@@ -5,6 +5,9 @@ import { supabase } from "../lib/supabaseClient";
 import { startCheckout } from "../lib/sumupClient";
 import { useAuth } from "../lib/AuthContext";
 import GiftCodeField from "../components/GiftCodeField.jsx";
+import SospesoField, { emptySospeso } from "../components/SospesoField.jsx";
+import { useSospeso } from "../lib/useSospeso";
+import { SOSPESO_PRICE, sospesoOption } from "../lib/sospeso";
 import { splitWithGift } from "../lib/giftCatalog";
 import { colors, fonts } from "../lib/theme";
 import { ADVANCE_PRICE_FOR_ALL, groupEntryPrice, onlineEntryPrice, isFormulaEvent } from "../lib/pricing";
@@ -31,6 +34,8 @@ export default function Register() {
   const [error, setError] = useState("");
   const [availableReferralCredits, setAvailableReferralCredits] = useState(0);
   const [useReferralCredit, setUseReferralCredit] = useState(false);
+  const [sospeso, setSospeso] = useState(emptySospeso);
+  const sospesoStatus = useSospeso();
   const [gift, setGift] = useState(null); // bon cadeau vérifié : { code, value, label }
 
   useEffect(() => {
@@ -41,7 +46,7 @@ export default function Register() {
       }
       const { data } = await supabase
         .from("events")
-        .select("price_member, price_nonmember, is_free, seats, taken, venue_managed, visibility")
+        .select("price_member, price_nonmember, is_free, seats, taken, venue_managed, visibility, venue_id, sumup_link")
         .eq("id", id)
         .single();
 
@@ -104,7 +109,11 @@ export default function Register() {
   const referralDiscount = applyReferralCredit ? Math.min(formulaMode ? optionsTotal : entryTotal, referralUnit) : 0;
   const total = Math.round((entryTotal - referralDiscount + optionsTotal + (withMembership ? MEMBERSHIP_PRICE : 0)) * 100) / 100;
   const giftSplit = splitWithGift(total, gift?.value);
-  const toPay = gift ? giftSplit.toPay : total;
+  // Lo Spritz Sospeso : places offertes à un inconnu, au même lieu que celles déjà ouvertes
+  const canGive = !!sospesoStatus?.open && formulaMode && !event?.venue_managed && !event?.sumup_link
+    && !!event?.venue_id && event.venue_id === sospesoStatus.venueId && !!sospesoOption(eventOptions);
+  const sospesoTotal = canGive ? sospeso.count * SOSPESO_PRICE : 0;
+  const toPay = (gift ? giftSplit.toPay : total) + sospesoTotal;
   const option = withMembership ? "both" : "billet";
 
   async function handlePay() {
@@ -125,6 +134,7 @@ export default function Register() {
         option,
         optionQuantities: Object.fromEntries(chosenOptions.map((o) => [o.id, optionQty[o.id]])),
         useReferralCredit: applyReferralCredit,
+        ...(sospesoTotal > 0 ? { sospesi: sospeso.count, sospesoMessage: sospeso.message, sospesoSignature: sospeso.anonymous ? "" : sospeso.signature } : {}),
         ...(gift && total > 0 ? { giftCode: gift.code } : {}),
         ...groupPayload(group, user)
       });
@@ -383,6 +393,8 @@ export default function Register() {
         <GiftCodeField gift={gift} onChange={setGift} split={total > 0 ? giftSplit : null} />
       )}
 
+      {canGive && <SospesoField value={sospeso} onChange={setSospeso} />}
+
       {error && <p style={{ color: colors.red, fontSize: 13, marginBottom: 10 }}>{error}</p>}
 
       <button
@@ -412,7 +424,7 @@ export default function Register() {
           ? "Confirmation…"
           : formulaMode && people < 1
           ? "Choisis au moins une formule"
-          : total === 0
+          : total === 0 && toPay === 0
           ? "Confirmer mon inscription gratuite"
           : toPay === 0
           ? "Réserver avec mon bon cadeau"

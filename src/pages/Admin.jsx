@@ -13,6 +13,7 @@ import AdminReviewTools from "../components/AdminReviewTools.jsx";
 import AdminClientFeedback from "../components/AdminClientFeedback.jsx";
 import AdminEventExtras from "../components/AdminEventExtras.jsx";
 import AdminUpdates from "../components/AdminUpdates.jsx";
+import AdminSospeso from "../components/AdminSospeso.jsx";
 import AdminGiftCards from "../components/AdminGiftCards.jsx";
 import AdminHeardFrom from "../components/AdminHeardFrom.jsx";
 import { eventInviteUrl } from "../lib/invite";
@@ -1330,6 +1331,7 @@ export default function Admin() {
       {show("nouveautes") && <AdminUpdates adminSecret={adminSecret} />}
 
       {show("cadeaux") && <AdminGiftCards adminSecret={adminSecret} />}
+      {show("cadeaux") && <AdminSospeso adminSecret={adminSecret} />}
 
       {show("provenance") && <AdminHeardFrom adminSecret={adminSecret} />}
 

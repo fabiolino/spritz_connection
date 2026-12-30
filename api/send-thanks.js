@@ -22,7 +22,7 @@
 //   ?only=thanks|reminder : un seul des deux envois
 
 import { createClient } from "@supabase/supabase-js";
-import { buildThanksEmail, buildReminderEmail, buildDayOfEmail, buildAccountInviteEmail, sendViaBrevo } from "./_email.js";
+import { buildThanksEmail, buildReminderEmail, buildDayOfEmail, buildAccountInviteEmail, isSospeso, sendViaBrevo } from "./_email.js";
 import { thanksDue } from "./_thanksTime.js";
 import { notifyWaitlist } from "./_waitlist.js";
 import { addToSpritzList, unsubscribeUrl } from "./_brevo.js";
@@ -128,7 +128,7 @@ export default async function handler(req, res) {
         to: new Date(now + 68 * HOUR).toISOString(),
         column: "reminder_sent_at",
         tag: "rappel",
-        build: (event, person) => buildReminderEmail({ reg: person.reg, event, recipientName: person.name, recipientEmail: person.email, hasAccount: person.hasAccount, refCode: person.refCode }),
+        build: (event, person) => buildReminderEmail({ reg: person.reg, event, recipientName: person.name, recipientEmail: person.email, hasAccount: person.hasAccount, refCode: person.refCode, sospeso: person.sospeso }),
         dry,
         onlyEvent,
         blocked,
@@ -265,6 +265,7 @@ async function runPass({ kind, from, to, column, tag, build, dry, onlyEvent, blo
       for (let i = 0; i < batch.length; i += 6) {
         await Promise.all(
           batch.slice(i, i + 6).map(async (person) => {
+            if (kind === "reminder") person.sospeso = await isSospeso(supabaseAdmin, person.reg.id);
             const content = build(event, person);
             const result = await sendViaBrevo({
               to: person.email,

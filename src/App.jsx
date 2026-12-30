@@ -41,6 +41,7 @@ import Communities from "./pages/Communities.jsx";
 import CommunityJoin from "./pages/CommunityJoin.jsx";
 import GiftBuy from "./pages/GiftBuy.jsx";
 import GiftCard from "./pages/GiftCard.jsx";
+import Sospeso from "./pages/Sospeso.jsx";
 import Soirees from "./pages/Soirees.jsx";
 import BroadcastBanner from "./components/BroadcastBanner.jsx";
 import NotifyBanner from "./components/NotifyBanner.jsx";
@@ -75,7 +76,7 @@ function Frame({ children }) {
     <div
       style={{
         minHeight: "100vh",
-        background: colors.bg,
+        background: pathname === "/sospeso" ? "#fff" : colors.bg,
         color: colors.ink,
         fontFamily: fonts.body,
         maxWidth: wide ? "none" : 480,
@@ -130,6 +131,7 @@ export default function App() {
           <Route path="/c/:code" element={<CommunityJoin />} />
           <Route path="/cadeau" element={<GiftBuy />} />
           <Route path="/cadeau/:id" element={<GiftCard />} />
+          <Route path="/sospeso" element={<Sospeso />} />
           <Route path="/soirees" element={<Soirees />} />
           <Route path="/dopolavoro" element={<Soirees series="dopolavoro" />} />
       </Routes>

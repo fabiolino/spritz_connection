@@ -7,6 +7,7 @@ import { notifyWaitlist } from "./_waitlist.js";
 import { createClient } from "@supabase/supabase-js";
 import { parseQuantity, readGuest, readPhone, readAttendeeNames, readHeardFrom, seatsError, insertRegistration, addTaken, resolveReferrer } from "./_registration.js";
 import { sendRegistrationEmail } from "./_email.js";
+import { sospesoOfTicket } from "./_sospeso.js";
 import { optInFromRegistration } from "./_newsletter.js";
 
 const supabaseAdmin = createClient(
@@ -98,6 +99,8 @@ async function loadReschedulable(registrationId) {
   if (!reg.paid) return { error: "Le report est disponible uniquement pour un billet dont le paiement est confirmé.", status: 400 };
   if (reg.reservation_expired_at) return { error: "Ce billet a expiré et ne peut pas être reporté.", status: 400 };
   if (reg.rescheduled_at) return { error: "Ce billet a déjà été reporté une fois : un billet ne peut être reporté qu'une seule fois.", status: 400 };
+
+  if (await sospesoOfTicket(supabaseAdmin, reg.id)) return { error: "Une place offerte ne se reporte pas : rends-la depuis ton billet, quelqu'un d'autre en profitera.", status: 400 };
 
   const { data: event } = await supabaseAdmin.from("events").select(EVENT_FIELDS).eq("id", reg.event_id).maybeSingle();
   if (!event) return { error: "Événement introuvable", status: 404 };

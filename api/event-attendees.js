@@ -14,6 +14,7 @@
 //   POST {action:"media-upload-url", eventId, …}  → lien d'envoi signé pour une photo/vidéo
 //   POST {action:"media-register", eventId, path} → ajoute le fichier envoyé à la galerie
 //   GET  ?qr=<id inscription>                     → image PNG du QR code du billet (emails)
+//   POST {action:"venue-code" | "venue-verify" | "venue-list" | "venue-logout"} → espace des lieux du site (_venue-list.js)
 //   POST {action:"venue-checkin", token, …}       → contrôle d'un billet à l'entrée (espace lieu)
 
 import { createClient } from "@supabase/supabase-js";
@@ -25,6 +26,7 @@ import { rateEvent } from "./_ratings.js";
 import { clientSpace, saveClientFeedback } from "./_feedback.js";
 import { announceNewEvents, remindUpcomingEvents } from "./_announce.js";
 import { contactEventInfo, eventPhotos, saveEventContact, mediaUploadUrl, mediaRegister } from "./_contacts.js";
+import { VENUE_LIST_ACTIONS } from "./_venue-list.js";
 import { qrPng, isUuid, venueCheckin, doorPayment } from "./_checkin.js";
 
 const supabaseAdmin = createClient(
@@ -285,6 +287,18 @@ export default async function handler(req, res) {
       return res.status(200).json(result);
     } catch (err) {
       console.error("Erreur page commanditaire:", err);
+      return res.status(500).json({ error: "Erreur serveur" });
+    }
+  }
+
+  // Espace des lieux sur spritzconnection.fr : inscrits en lecture seule, connexion par code email
+  if (Object.hasOwn(VENUE_LIST_ACTIONS, String(action))) {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const { status, ...rest } = await VENUE_LIST_ACTIONS[action](supabaseAdmin, req.body);
+      return res.status(status).json(rest);
+    } catch (err) {
+      console.error("Erreur espace des lieux:", err);
       return res.status(500).json({ error: "Erreur serveur" });
     }
   }

@@ -35,6 +35,8 @@ export function fakeDb(tables = {}, { broken = [] } = {}) {
         delete: () => ((op = "delete"), q),
         eq: (k, v) => (filters.push((r) => r[k] === v), q),
         in: (k, v) => (filters.push((r) => v.includes(r[k])), q),
+        gte: (k, v) => (filters.push((r) => r[k] >= v), q),
+        lt: (k, v) => (filters.push((r) => r[k] < v), q),
         is: (k, v) => (filters.push((r) => (r[k] ?? null) === v), q),
         maybeSingle: async () => { const r = run(); return { ...r, data: r.data?.[0] || null }; },
         then: (ok, ko) => Promise.resolve(run()).then(ok, ko)

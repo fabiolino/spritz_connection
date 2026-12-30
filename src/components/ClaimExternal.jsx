@@ -1,4 +1,4 @@
-import { VENUE_NOTICE, VENUE_NOTICE_COMPANION } from "../lib/venueNotice";
+import { NO_SHOW_NOTICE, VENUE_NOTICE, VENUE_NOTICE_COMPANION } from "../lib/venueNotice";
 import React, { useEffect, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { colors } from "../lib/theme";
@@ -102,7 +102,7 @@ export default function ClaimExternal({ eventId, autoOpen = false, atDoor = fals
           <input type="tel" placeholder="Mobile *" aria-label="Mobile" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={input} />
           <input type="email" placeholder="Email *" aria-label="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} style={input} />
           <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 4px", lineHeight: 1.4 }}>
-            {companion ? VENUE_NOTICE_COMPANION : `Un compte est créé avec ton email pour retrouver tes billets ; tu peux le supprimer à tout moment. ${VENUE_NOTICE}`}
+            {companion ? VENUE_NOTICE_COMPANION : `Un compte est créé avec ton email pour retrouver tes billets ; tu peux le supprimer à tout moment. ${VENUE_NOTICE}${atDoor ? "" : ` ${NO_SHOW_NOTICE}`}`}
           </p>
           {!privateEvent && <InvitationChoice value={invitations} onChange={setInvitations} />}
           <button

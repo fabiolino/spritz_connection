@@ -290,6 +290,7 @@ async function handleResendTickets(req, res) {
   }
   const regs = results
     .flatMap((r) => r.data || [])
+    .filter((r, i, all) => all.findIndex((x) => x.id === r.id) === i) // compte ET email saisi : un seul envoi
     .filter((r) => r.event_id && (r.paid || r.external) && (!eventId || r.event_id === eventId))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 

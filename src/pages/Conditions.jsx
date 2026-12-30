@@ -71,7 +71,18 @@ const SECTIONS = [
     ]
   },
   {
-    title: "9. Éditeur de l'application et contact",
+    id: "sospeso",
+    title: "9. Lo Spritz Sospeso, place offerte à un inconnu",
+    paragraphs: [
+      "Une place offerte coûte 15 € et donne droit, pour une personne, à un buffet à volonté et un verre (vin, prosecco, bière ou soda) lors d'un Aperitivo. Le paiement est encaissé par le lieu qui accueille la soirée. Il s'agit d'un achat : il n'ouvre droit à aucun reçu fiscal ni réduction d'impôt.",
+      "La place est proposée dans l'application à la première personne qui la demande, sans justificatif. Si personne ne la prend, elle reste disponible pour les soirées suivantes du même lieu. La personne qui offre ne choisit pas la personne qui en profite.",
+      "La personne qui offre peut rester anonyme. Son nom et son email ne sont connus que de Spritz Connection. Les mots laissés sont relus avant d'être transmis.",
+      "La place est remboursée sur simple demande à l'adresse de contact ci-dessous, tant que personne ne l'a prise.",
+      "Chaque personne peut profiter d'une seule place offerte. Celle-ci n'est ni échangeable contre des espèces, ni cessible, ni reportable. En cas d'empêchement, elle doit être rendue depuis le billet, afin qu'une autre personne en profite. Si la soirée est annulée, la place redevient disponible."
+    ]
+  },
+  {
+    title: "10. Éditeur de l'application et contact",
     paragraphs: [
       "Spritz Connection est édité par Fabio Casilli, entrepreneur individuel, SIRET 877 504 050 00015, 41 rue de la Procession, 75015 Paris, France.",
       `Pour toute question relative à une réservation : ${CONTACT}.`

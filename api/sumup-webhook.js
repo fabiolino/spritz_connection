@@ -13,6 +13,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
 import { settleGiftCard } from "./_giftcards.js";
+import { settleSospesi, thankGiver } from "./_sospeso.js";
 import { addTaken, settleReferralOnPaid, sumupCredentials } from "./_registration.js";
 
 const supabaseAdmin = createClient(
@@ -51,6 +52,13 @@ export default async function handler(req, res) {
         const result = await settleGiftCard(supabaseAdmin, card);
         if (result.retry) return retryLater(res, result.retry, card.id);
         return res.status(200).json({ received: true, giftCard: true });
+      }
+      // Place offerte à un inconnu, achetée seule ? (table absente avant la migration : on continue)
+      const { data: gifts } = await supabaseAdmin.from("sospesi").select("purchase_id").eq("sumup_checkout_id", checkoutId).limit(1);
+      if (gifts?.length) {
+        const result = await settleSospesi(supabaseAdmin, gifts[0].purchase_id);
+        if (result.retry) return retryLater(res, result.retry, gifts[0].purchase_id);
+        return res.status(200).json({ received: true, sospeso: true });
       }
       // Paiement qui ne vient pas de l'app (ou déjà supprimé) : rien à faire, inutile de relancer
       return res.status(200).json({ received: true, skipped: "unknown checkout" });
@@ -115,6 +123,8 @@ export default async function handler(req, res) {
       const sent = await sendRegistrationEmail(supabaseAdmin, state.id);
       if (!sent) return retryLater(res, "billet non envoyé", state.id);
     }
+
+    if (!(await thankGiver(supabaseAdmin, "source_registration_id", known.id))) return retryLater(res, "merci non envoyé (place offerte)", known.id);
 
     return res.status(200).json({ received: true, status: checkout.status });
   } catch (err) {

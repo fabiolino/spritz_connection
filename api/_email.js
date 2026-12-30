@@ -90,7 +90,7 @@ function firstTimeHtml() {
 const isPrivate = (event) => event?.visibility === "private";
 
 // Contenu de l'email pour une inscription
-export function buildTicketEmail({ reg, event, options, recipientName, hasAccount, recipientEmail, payerName, venueName, firstTime = false, newAccount = false }) {
+export function buildTicketEmail({ reg, event, options, recipientName, hasAccount, recipientEmail, payerName, venueName, firstTime = false, newAccount = false, sospeso = false }) {
   const quantity = reg.quantity || 1;
   const ticketUrl = `${appUrl()}/ticket/${reg.id}`;
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
@@ -99,7 +99,8 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   const group = quantity > 1 ? ` pour ${quantity} personnes` : "";
 
   let status;
-  if (isFree) status = `✅ Ton inscription${group} est confirmée.`;
+  if (sospeso) status = "✅ Ta place est confirmée. Quelqu'un l'a déjà payée pour toi. Si tu ne peux plus venir, rends-la depuis ton billet : une autre personne en profitera.";
+  else if (isFree) status = `✅ Ton inscription${group} est confirmée.`;
   else if (toPay) status = `📝 Ta réservation${group} est enregistrée. Il reste à régler <strong>${euro(reg.amount)}</strong> via SumUp.`;
   else if (Number(reg.gift_amount) >= Number(reg.amount)) status = `✅ Ton inscription${group} est confirmée, réglée avec ton bon cadeau.`;
   else status = `✅ Ton paiement de <strong>${euro(reg.amount)}</strong>${group} est confirmé.`;
@@ -123,7 +124,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   ].join("");
   const paidOn = reg.paid_at ? parisDate(reg.paid_at) : null;
   const receiptHtml =
-    isFree || (!receiptRows && !Number(reg.amount))
+    sospeso || isFree || (!receiptRows && !Number(reg.amount))
       ? ""
       : `<tr><td style="padding:12px 22px 0">
     <div style="border:1px solid #EADFC4;border-radius:14px;padding:14px 16px">
@@ -282,6 +283,12 @@ export async function sendViaBrevo({ to, toName, cc = [], subject, html, text, u
 
 // Envoie le billet d'une inscription par email, une seule fois (sauf force: true pour un renvoi).
 // Renvoie true si un email est parti.
+// Place offerte par un inconnu (Lo Spritz Sospeso) ? Faux aussi si la table n'existe pas encore.
+export async function isSospeso(supabaseAdmin, registrationId) {
+  const { data, error } = await supabaseAdmin.from("sospesi").select("id").eq("taken_registration_id", registrationId).maybeSingle();
+  return !error && !!data;
+}
+
 export async function sendRegistrationEmail(supabaseAdmin, registrationId, { force = false } = {}) {
   let claimedRegistrationId = null;
   const releaseClaim = async () => {
@@ -366,7 +373,8 @@ export async function sendRegistrationEmail(supabaseAdmin, registrationId, { for
       firstTime = (firsts || []).some((f) => f.registration_id === reg.id);
     } catch {}
     const newAccount = await isFreshAutoAccount(supabaseAdmin, reg.user_id);
-    const content = buildTicketEmail({ reg, event, options, recipientName: name, hasAccount: !!reg.user_id, recipientEmail: to, payerName: name, venueName, firstTime, newAccount });
+    const sospeso = await isSospeso(supabaseAdmin, reg.id);
+    const content = buildTicketEmail({ reg, event, options, recipientName: name, hasAccount: !!reg.user_id, recipientEmail: to, payerName: name, venueName, firstTime, newAccount, sospeso });
     const result = await sendViaBrevo({ to, toName: name, ...content, unsubscribe: unsubscribeUrl(to) });
     if (!result.ok) {
       console.error("Email billet non envoyé:", result.error || result.skipped);
@@ -436,10 +444,11 @@ function inviteFriendsText(event, refCode, intro) {
 }
 
 // ---------- Rappel avant l'événement (J-2) ----------
-export function buildReminderEmail({ reg, event, recipientName, recipientEmail, hasAccount, refCode }) {
+export function buildReminderEmail({ reg, event, recipientName, recipientEmail, hasAccount, refCode, sospeso = false }) {
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
   const ticketUrl = `${appUrl()}/ticket/${reg.id}`;
   const quantity = reg.quantity || 1;
+  const change = sospeso ? "Un imprévu ? Rends ta place depuis ton billet : une autre personne en profitera." : "Un imprévu ? Tu peux reporter ta place depuis la page de ton billet, jusqu'à 24 h avant.";
   const subject = `Après-demain : ${event.title} 🍹`;
   const html = `<!DOCTYPE html>
 <html lang="fr"><body style="margin:0;padding:0;background:${CREAM};font-family:Helvetica,Arial,sans-serif;color:${INK}">
@@ -466,7 +475,7 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
     title: "👯 Viens avec tes amis !",
     intro: "Une soirée, c'est encore mieux à plusieurs. Il reste des places : envoie-leur le lien, ils s'inscrivent en deux minutes."
   })}
-  <tr><td style="padding:12px 22px 0;font-size:13px;line-height:1.5;color:${MUTED}">Un imprévu ? Tu peux reporter ta place depuis la page de ton billet, jusqu'à 24 h avant.</td></tr>
+  <tr><td style="padding:12px 22px 0;font-size:13px;line-height:1.5;color:${MUTED}">${change}</td></tr>
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
     ${whatsappLineHtml()}<br>
     A presto ! — Fabio, Spritz Connection
@@ -482,6 +491,7 @@ export function buildReminderEmail({ reg, event, recipientName, recipientEmail, 
     event.address ? `Lieu : ${event.address}` : "",
     `Code à présenter : ${reg.ticket_code}`,
     `Ton billet : ${ticketUrl}`,
+    sospeso ? change : "",
     "",
     isPrivate(event) ? "" : inviteFriendsText(event, refCode, "Viens avec tes amis ! Envoie-leur le lien pour s'inscrire :"),
     WHATSAPP_TEXT,

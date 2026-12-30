@@ -13,6 +13,7 @@ import { CategoryIcon } from "../lib/eventIcons";
 import { eventCover } from "../lib/covers";
 import { shareContent } from "../lib/share";
 import WhatsAppContact from "../components/WhatsAppContact.jsx";
+import SospesoTile from "../components/SospesoTile.jsx";
 import GiftTile from "../components/GiftTile.jsx";
 
 
@@ -361,7 +362,7 @@ export default function Feed() {
       )}
 
       {/* Toujours visible : après la première soirée, ou seul si la liste est vide */}
-      {!loading && visibleEvents.length === 0 && <GiftTile />}
+      {!loading && visibleEvents.length === 0 && <><SospesoTile /><GiftTile /></>}
 
       {visibleEvents.map((e, index) => {
         const cat = getCategory(e.category);
@@ -469,7 +470,7 @@ export default function Feed() {
               )}
             </div>
           </div>
-          {index === 0 && <GiftTile />}
+          {index === 0 && <><SospesoTile /><GiftTile /></>}
           </React.Fragment>
         );
       })}

@@ -15,6 +15,7 @@ import { ratingsFor } from "./_ratings.js";
 import { clientLink } from "./_feedback.js";
 import { contactsFor, mediaFor, mediaDelete } from "./_contacts.js";
 import { sendListCampaign, buildUpdateHtml } from "./_announce.js";
+import { listSospesi, moderateSospeso, refundSospeso, setSospesoOpen } from "./_sospeso.js";
 import { listGiftCards, cancelGiftCard } from "./_giftcards.js";
 import { sendBroadcast, listBroadcasts, broadcastAudience } from "./_broadcast.js";
 import {
@@ -517,6 +518,18 @@ export default async function handler(req, res) {
     if (action === "gift-cancel") {
       const done = await cancelGiftCard(supabaseAdmin, req.body.giftId);
       if (!done) return res.status(409).json({ error: "Bon déjà utilisé, déjà annulé ou en cours d'utilisation." });
+      return res.status(200).json({ ok: true });
+    }
+
+    // Lo Spritz Sospeso : places offertes, mots à relire, remboursement, ouverture
+    if (action === "sospeso-list") return res.status(200).json(await listSospesi(supabaseAdmin));
+    if (action === "sospeso-open") {
+      await setSospesoOpen(supabaseAdmin, req.body.open === true);
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "sospeso-moderate" || action === "sospeso-refund") {
+      const done = action === "sospeso-refund" ? await refundSospeso(supabaseAdmin, req.body.id) : await moderateSospeso(supabaseAdmin, req.body);
+      if (!done) return res.status(409).json({ error: "Rien n'a changé : recharge la liste." });
       return res.status(200).json({ ok: true });
     }
 

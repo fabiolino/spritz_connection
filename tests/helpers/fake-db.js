@@ -13,7 +13,11 @@ export function fakeDb(tables = {}, { broken = [] } = {}) {
       const run = () => {
         if (broken.includes(name)) return { data: null, error: { message: `table ${name} indisponible` } };
         const hit = rows.filter((r) => filters.every((f) => f(r)));
-        if (op === "insert") rows.push(...[].concat(patch));
+        if (op === "insert") {
+          const added = [].concat(patch).map((r) => ({ ...r }));
+          rows.push(...added);
+          return { data: added, count: added.length, error: null };
+        }
         if (op === "upsert") {
           for (const row of [].concat(patch)) {
             const old = rows.find((r) => r[conflict] === row[conflict]);
@@ -35,8 +39,10 @@ export function fakeDb(tables = {}, { broken = [] } = {}) {
         delete: () => ((op = "delete"), q),
         eq: (k, v) => (filters.push((r) => r[k] === v), q),
         in: (k, v) => (filters.push((r) => v.includes(r[k])), q),
+        gt: (k, v) => (filters.push((r) => r[k] > v), q),
         is: (k, v) => (filters.push((r) => (r[k] ?? null) === v), q),
         maybeSingle: async () => { const r = run(); return { ...r, data: r.data?.[0] || null }; },
+        single: () => q.maybeSingle(),
         then: (ok, ko) => Promise.resolve(run()).then(ok, ko)
       };
       return q;

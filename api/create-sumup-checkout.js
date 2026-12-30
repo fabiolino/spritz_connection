@@ -6,6 +6,7 @@
 //   - "ticket"      lecture d'un billet (page /ticket/:id), avec vérification du paiement
 //   - "my-tickets"  liste des billets payés de l'utilisateur connecté
 //   - "gift-buy" / "gift-get" / "gift-check"  cartes cadeaux (voir api/_giftcards.js)
+//   - "sospeso-*"  Lo Spritz Sospeso, places offertes à un inconnu (voir api/_sospeso.js)
 //   - "external-reservation"  réservation (avec code) pour un événement réglé par un
 //                   lien de paiement externe : sert de justificatif, le paiement est
 //                   ensuite validé à la main par l'administrateur
@@ -39,6 +40,8 @@ import { deleteAccount } from "./_account.js";
 import { randomUUID } from "node:crypto";
 import { splitWithGift } from "../src/lib/giftCatalog.js";
 import { buyGiftCard, readGiftCard, checkGiftCode, findGiftCard, giftProblem, giftEventProblem, holdGiftCard, CHECKOUT_MINUTES } from "./_giftcards.js";
+import { SOSPESO_PRICE, sospesoCount } from "../src/lib/sospeso.js";
+import { buySospeso, insertSospesi, returnSospeso, sospesiGiven, sospesoIsOpen, sospesoOfTicket, sospesoStatus, sospesoThanksPage, sospesoVenue, takeSospeso, thankGiver, thankSospeso } from "./_sospeso.js";
 import {
   MAX_GROUP,
   parseQuantity,
@@ -107,6 +110,7 @@ async function markPaid(registrationId) {
   if (reg && reg.event_id) await addTaken(supabaseAdmin, reg.event_id, reg.quantity || 1);
   if (reg) await settleReferralOnPaid(supabaseAdmin, reg);
   if (reg) await sendRegistrationEmail(supabaseAdmin, reg.id);
+  if (reg) await thankGiver(supabaseAdmin, "source_registration_id", reg.id);
 }
 
 async function verifyWithSumup(checkoutId, apiKey) {
@@ -172,6 +176,8 @@ async function handleTicket(req, res) {
     if (venue?.sumup_account) venueName = venue.name;
   }
 
+  const [sospeso, given] = await Promise.all([sospesoOfTicket(supabaseAdmin, reg.id), sospesiGiven(supabaseAdmin, reg.id)]);
+
   // Nom de la personne : celui saisi à l'inscription, sinon celui de son compte
   let payerName = reg.guest_name || null;
   if (!payerName && reg.user_id) {
@@ -206,6 +212,9 @@ async function handleTicket(req, res) {
       option: reg.option,
       amount: reg.amount,
       giftAmount: Number(reg.gift_amount) || 0,
+      sospeso, // place offerte par un inconnu : { message, signature, thanked }
+      sospesiGiven: given,
+      sospesiAmount: given * SOSPESO_PRICE,
       options: options || [],
       event
     }
@@ -417,6 +426,8 @@ async function handleCheckout(req, res) {
   let usedReferralCredit = false;
   let giftAllowed = false;
   let giftEvent = null;
+  let sospesoPlace = null;
+  const sospesi = isMembership ? 0 : sospesoCount(req.body.sospesi);
   let sumupAccount = null; // compte SumUp du lieu (null = compte de Spritz Connection)
 
   if (isMembership) {
@@ -459,6 +470,12 @@ async function handleCheckout(req, res) {
 
     const full = seatsError(event, quantity);
     if (full) return res.status(409).json({ error: full });
+
+    // Places offertes à un inconnu, payées avec la réservation
+    if (sospesi) {
+      sospesoPlace = (await sospesoIsOpen(supabaseAdmin)) ? await sospesoVenue(supabaseAdmin, event, allOptions) : null;
+      if (!sospesoPlace) return res.status(400).json({ error: "On ne peut pas laisser de Spritz Sospeso sur cette soirée." });
+    }
 
     if (user) {
       const { data: blocked } = await supabaseAdmin
@@ -507,7 +524,7 @@ async function handleCheckout(req, res) {
 
   // Entrée gratuite de parrainage qui couvre tout le montant : pas de paiement à faire,
   // on inscrit directement la personne comme "payée" (comme pour un événement gratuit).
-  if (amount === 0 && usedReferralCredit) {
+  if (amount === 0 && usedReferralCredit && !sospesi) {
     let freeReg;
     try {
       freeReg = await insertRegistration(supabaseAdmin, {
@@ -559,6 +576,9 @@ async function handleCheckout(req, res) {
     }
   };
 
+  // Le bon cadeau et le parrainage ne paient jamais les places offertes
+  toPay = roundCents(toPay + sospesi * SOSPESO_PRICE);
+
   // Clés SumUp du bon compte (celui du lieu, ou celui de Spritz Connection)
   const creds = sumupCredentials(sumupAccount);
   if (!creds && toPay > 0) {
@@ -601,6 +621,24 @@ async function handleCheckout(req, res) {
   }
   await insertOptions(supabaseAdmin, reg.id, chosenOptions);
   await optInFromRegistration(supabaseAdmin, req.body, reg);
+
+  if (sospesi) {
+    try {
+      let giver = guest;
+      if (!giver) {
+        const { data: profile } = await supabaseAdmin.from("profiles").select("name").eq("id", user.id).maybeSingle();
+        giver = { name: profile?.name, email: user.email };
+      }
+      await insertSospesi(supabaseAdmin, {
+        count: sospesi, place: sospesoPlace, purchaseId: reg.id, registrationId: reg.id,
+        name: giver.name, email: giver.email, message: req.body.sospesoMessage, signature: req.body.sospesoSignature
+      });
+    } catch (err) {
+      console.error("Erreur places offertes:", err);
+      await supabaseAdmin.from("registrations").delete().eq("id", reg.id);
+      return res.status(500).json({ error: "Erreur lors de l'inscription" });
+    }
+  }
 
   // Carte cadeau qui couvre tout : rien à payer, l'inscription est confirmée tout de suite
   if (giftCard && toPay === 0) {
@@ -676,6 +714,19 @@ export default async function handler(req, res) {
         action === "gift-buy" ? await buyGiftCard(supabaseAdmin, req.body)
         : action === "gift-get" ? await readGiftCard(supabaseAdmin, req.body.id)
         : await checkGiftCode(supabaseAdmin, req.body.code);
+      return res.status(status).json(result);
+    }
+    if (typeof action === "string" && action.startsWith("sospeso-")) {
+      const db = supabaseAdmin;
+      const user = action === "sospeso-buy" || action === "sospeso-take" ? await getUserFromRequest(req) : null;
+      const { status, ...result } =
+        action === "sospeso-status" ? await sospesoStatus(db)
+        : action === "sospeso-buy" ? await buySospeso(db, req.body, user)
+        : action === "sospeso-paid" ? await sospesoThanksPage(db, req.body.id)
+        : action === "sospeso-take" ? await takeSospeso(db, req.body, user)
+        : action === "sospeso-return" ? await returnSospeso(db, req.body.registrationId)
+        : action === "sospeso-thank" ? await thankSospeso(db, req.body.registrationId, req.body.thanks)
+        : { status: 400, error: "Action inconnue" };
       return res.status(status).json(result);
     }
     if (action === "claim-external") {

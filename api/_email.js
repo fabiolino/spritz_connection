@@ -366,7 +366,9 @@ export async function sendRegistrationEmail(supabaseAdmin, registrationId, { for
       firstTime = (firsts || []).some((f) => f.registration_id === reg.id);
     } catch {}
     const newAccount = await isFreshAutoAccount(supabaseAdmin, reg.user_id);
-    const content = buildTicketEmail({ reg, event, options, recipientName: name, hasAccount: !!reg.user_id, recipientEmail: to, payerName: name, venueName, firstTime, newAccount });
+    // A refusé nos invitations : billet sans promotion (même version que pour une soirée privée)
+    const { data: optout } = await supabaseAdmin.from("newsletter_optouts").select("email").eq("email", String(to).trim().toLowerCase()).maybeSingle();
+    const content = buildTicketEmail({ reg, event: optout ? { ...event, visibility: "private" } : event, options, recipientName: name, hasAccount: !!reg.user_id, recipientEmail: to, payerName: name, venueName, firstTime, newAccount });
     const result = await sendViaBrevo({ to, toName: name, ...content, unsubscribe: unsubscribeUrl(to) });
     if (!result.ok) {
       console.error("Email billet non envoyé:", result.error || result.skipped);

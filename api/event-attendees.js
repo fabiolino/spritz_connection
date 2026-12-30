@@ -133,7 +133,7 @@ export default async function handler(req, res) {
     }
     try {
       await unsubscribe(supabaseAdmin, email);
-      return res.status(200).send(unsubscribePage("C'est fait.", `${email} ne recevra plus nos actualités. Tu recevras seulement tes billets si tu t'inscris à une soirée. A presto !`));
+      return res.status(200).send(unsubscribePage("C'est fait.", `${email} ne recevra plus nos actualités. Tu recevras seulement tes billets et les infos pratiques des soirées où tu t'inscris. A presto !`));
     } catch (err) {
       console.error("Erreur désinscription:", err);
       return res.status(500).send(unsubscribePage("Oups", "La désinscription n'a pas abouti, réessaie dans un instant."));

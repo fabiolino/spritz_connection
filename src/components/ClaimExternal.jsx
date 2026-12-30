@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { colors } from "../lib/theme";
+import { emailOk, fullName, isInvitationChoice, phoneOk } from "../lib/invitationChoices";
+import InvitationChoice from "./InvitationChoice.jsx";
 
 // « Inscrit·e via Meet5 ou une autre application ? » — la personne laisse son email
 // (et son mobile) pour recevoir son billet. Ouvert directement par le lien
 // /event/<id>?billet=1, à publier sur Meet5.
-export default function ClaimExternal({ eventId, autoOpen = false, style }) {
+export default function ClaimExternal({ eventId, autoOpen = false, atDoor = false, companion = false, privateEvent = false, onDone, style }) {
   const [open, setOpen] = useState(autoOpen);
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [invitations, setInvitations] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [sending, setSending] = useState(false);
@@ -21,18 +25,25 @@ export default function ClaimExternal({ eventId, autoOpen = false, style }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setSending(true);
     setError("");
+    if (!firstName.trim() || !lastName.trim()) return setError("Indique ton prénom et ton nom.");
+    if (!phoneOk(phone)) return setError("Le numéro de mobile ne semble pas valide.");
+    if (!emailOk(email)) return setError("L'adresse email ne semble pas valide.");
+    if (!privateEvent && !isInvitationChoice(invitations)) return setError("Dis-nous si tu veux être invité·e aux prochaines soirées.");
+    setSending(true);
     setMessage("");
     try {
       const res = await fetch("/api/create-sumup-checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "claim-external", eventId, name: name.trim(), email: email.trim(), phone: phone.trim() })
+        body: JSON.stringify({ action: "claim-external", eventId, name: fullName(firstName, lastName), email: email.trim(), phone: phone.trim(), invitations, atDoor, companion })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) setError(data.error || "Envoi impossible pour le moment.");
-      else setMessage(data.message);
+      else {
+        setMessage(data.message);
+        onDone?.({ firstName: firstName.trim(), matched: data.matched, due: data.due || 0 });
+      }
     } catch {
       setError("Impossible de contacter le serveur");
     }
@@ -42,7 +53,7 @@ export default function ClaimExternal({ eventId, autoOpen = false, style }) {
   const input = {
     width: "100%",
     boxSizing: "border-box",
-    background: colors.bg,
+    background: atDoor ? "#fff" : colors.bg,
     border: `1px solid ${colors.border}`,
     borderRadius: 10,
     padding: "9px 11px",
@@ -67,28 +78,38 @@ export default function ClaimExternal({ eventId, autoOpen = false, style }) {
   return (
     <form
       ref={ref}
+      noValidate
       onSubmit={handleSubmit}
       style={{ background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 14, padding: 12, ...style }}
     >
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
-        <Mail size={14} color={colors.orange} /> Tu t'es inscrit·e via Meet5 ou une autre application ?
+        <Mail size={14} color={colors.orange} /> {atDoor ? "Tes coordonnées" : "Tu t'es inscrit·e via Meet5 ou une autre application ?"}
       </div>
       <p style={{ fontSize: 11.5, color: colors.muted, margin: "0 0 8px", lineHeight: 1.4 }}>
-        Pour recevoir la confirmation de ton inscription et ton billet, indique ton email. Utilise le même prénom que sur l'application.
+        {companion
+          ? "Pour recevoir les infos et les photos de la soirée."
+          : "Pour recevoir ton billet et les infos de la soirée. Utilise le même prénom que sur l'application."}
       </p>
       {message ? (
         <p style={{ fontSize: 12.5, color: colors.olive, margin: 0, lineHeight: 1.45 }}>{message}</p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <input required placeholder="Prénom et nom *" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} style={input} />
-          <input required type="email" placeholder="Email * (on t'y envoie ton billet)" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} style={input} />
-          <input type="tel" placeholder="Mobile (pour te joindre en cas de problème)" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={input} />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <input placeholder="Prénom *" aria-label="Prénom" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} style={input} />
+            <input placeholder="Nom *" aria-label="Nom" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} style={input} />
+          </div>
+          <input type="tel" placeholder="Mobile *" aria-label="Mobile" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={input} />
+          <input type="email" placeholder="Email *" aria-label="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} style={input} />
+          <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 4px", lineHeight: 1.4 }}>
+            {companion ? "" : "Un compte est créé avec ton email pour retrouver tes billets ; tu peux le supprimer à tout moment. Ton mobile est transmis au lieu, pour te joindre si besoin le jour J."}
+          </p>
+          {!privateEvent && <InvitationChoice value={invitations} onChange={setInvitations} />}
           <button
             type="submit"
             disabled={sending}
             style={{ background: colors.orange, color: "#fff", border: "none", borderRadius: 10, padding: "10px 14px", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}
           >
-            {sending ? "Envoi…" : "Recevoir mon billet"}
+            {sending ? "Envoi…" : atDoor ? "Valider" : "Recevoir mon billet"}
           </button>
         </div>
       )}

@@ -16,7 +16,8 @@
 //    - une seule fois par inscription (registrations.reminder_sent_at)
 //
 // Dans les deux cas : inscriptions payées, réservées via lien externe, ou gratuites ;
-// jamais pour les personnes désinscrites (newsletter_optouts).
+// Personnes désinscrites (newsletter_optouts) : pas de remerciement, mais elles gardent le rappel et
+// le message du jour J, liés à leur réservation, sans aucune promotion.
 //   ?dry=1     : liste ce qui serait envoyé, sans rien envoyer
 //   ?event=<id>: limite à un événement
 //   ?only=thanks|reminder : un seul des deux envois
@@ -250,7 +251,7 @@ async function runPass({ kind, from, to, column, tag, build, dry, onlyEvent, blo
     let optedOut = 0;
     const toSend = [];
     for (const person of byKey.values()) {
-      if (blocked.has(person.email)) {
+      if (blocked.has(person.email) && kind === "thanks") {
         if (!dry) await markDone(column, person.regIds, person.contactIds);
         optedOut++;
       } else {
@@ -265,7 +266,9 @@ async function runPass({ kind, from, to, column, tag, build, dry, onlyEvent, blo
       for (let i = 0; i < batch.length; i += 6) {
         await Promise.all(
           batch.slice(i, i + 6).map(async (person) => {
-            const content = build(event, person);
+            // Version sans promotion (celle des soirées privées) pour qui a refusé nos invitations
+            const optedOutPerson = blocked.has(person.email);
+            const content = build(optedOutPerson ? { ...event, visibility: "private" } : event, person);
             const result = await sendViaBrevo({
               to: person.email,
               toName: person.name,

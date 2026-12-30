@@ -6,6 +6,7 @@
 import { notifyWaitlist } from "./_waitlist.js";
 import { createClient } from "@supabase/supabase-js";
 import { parseQuantity, readGuest, readPhone, readAttendeeNames, readHeardFrom, seatsError, insertRegistration, addTaken, resolveReferrer } from "./_registration.js";
+import { memberName, myContact } from "./_my-contact.js";
 import { sendRegistrationEmail } from "./_email.js";
 import { optInFromRegistration } from "./_newsletter.js";
 
@@ -240,6 +241,17 @@ export default async function handler(req, res) {
   if (req.body?.action === "reschedule") {
     return handleReschedule(req, res);
   }
+  if (req.body?.action === "my-contact") {
+    try {
+      const user = await getUserFromRequest(req);
+      if (!user) return res.status(401).json({ error: "Connecte-toi." });
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json(await myContact(supabaseAdmin, user));
+    } catch (err) {
+      console.error("Erreur coordonnées:", err);
+      return res.status(500).json({ error: "Erreur serveur" });
+    }
+  }
 
   const { eventId } = req.body || {};
   if (!eventId) {
@@ -292,7 +304,7 @@ export default async function handler(req, res) {
     const reg = await insertRegistration(supabaseAdmin, {
       event_id: eventId,
       user_id: user ? user.id : null,
-      guest_name: guest?.name || null,
+      guest_name: guest?.name || (user ? await memberName(supabaseAdmin, user, req.body) : null),
       guest_email: guest?.email || null,
       guest_phone: phone,
       no_photo: !!req.body.noPhoto,

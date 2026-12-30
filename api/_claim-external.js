@@ -7,6 +7,8 @@ import { EXTERNAL_SOURCE_LABEL } from "./_external.js";
 import { sendRegistrationEmail, sendViaBrevo } from "./_email.js";
 import { notifyEmail } from "./_notify.js";
 import { ensureAccount } from "./_account.js";
+import { saveInvitationChoice } from "./_newsletter.js";
+import { readPhone } from "./_registration.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,17 +42,30 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
   const eventId = String(body.eventId || "").trim();
   const name = String(body.name || "").trim().slice(0, 80);
   const email = String(body.email || "").trim().toLowerCase().slice(0, 120);
-  const phone = String(body.phone || "").trim().slice(0, 30);
   if (!eventId) return { status: 400, error: "Soirée introuvable." };
   if (!name) return { status: 400, error: "Indique ton prénom et ton nom, comme sur l'application où tu t'es inscrit·e." };
   if (!EMAIL_RE.test(email)) return { status: 400, error: "L'adresse email ne semble pas valide." };
+  const { phone, error: phoneError } = readPhone(body.phone);
+  if (phoneError) return { status: 400, error: phoneError };
 
-  const { data: event } = await supabaseAdmin.from("events").select("id, title, event_date").eq("id", eventId).maybeSingle();
-  if (!event) return { status: 404, error: "Soirée introuvable." };
+  const { data: event } = await supabaseAdmin.from("events").select("id, title, event_date, approved, visibility").eq("id", eventId).maybeSingle();
+  if (!event || !event.approved) return { status: 404, error: "Soirée introuvable." };
+
+  const saveChoice = () =>
+    event.visibility === "private"
+      ? null
+      : saveInvitationChoice(supabaseAdmin, { choice: body.invitations, email, name, phone, source: body.atDoor ? "arrivee" : "billet", eventId });
+
+  // Accompagnant·e à l'entrée : déjà compté·e dans l'inscription de l'autre, on garde juste son contact
+  if (body.atDoor && body.companion) {
+    await keepDoorContact(supabaseAdmin, { eventId, name, email, phone });
+    await saveChoice();
+    return { status: 200, matched: true, message: "C'est noté, bienvenue !" };
+  }
 
   const { data: regs, error } = await supabaseAdmin
     .from("registrations")
-    .select("id, guest_name, guest_email, guest_phone")
+    .select("id, guest_name, guest_email, guest_phone, paid, amount")
     .eq("event_id", eventId)
     .eq("source", EXTERNAL_SOURCE_LABEL)
     .is("reservation_expired_at", null);
@@ -71,16 +86,21 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
       .select("id");
     if (updError) throw updError;
     if (updated && updated[0]) {
+      await saveChoice(); // avant le billet : son contenu dépend de ce choix
       const sent = await sendRegistrationEmail(supabaseAdmin, reg.id);
       return {
         status: 200,
         matched: true,
+        due: reg.paid ? 0 : Number(reg.amount) || 0, // encore à régler sur place
         message: sent
           ? "C'est fait ! Ton billet vient de partir à cette adresse. Pense à regarder dans tes spams."
           : "C'est noté ! Ton billet va t'être envoyé à cette adresse."
       };
     }
   }
+
+  await keepDoorContact(supabaseAdmin, { eventId, name, email, phone });
+  await saveChoice();
 
   // Aucune inscription trouvée, ou plusieurs possibles : l'équipe vérifie à la main
   try {
@@ -111,6 +131,14 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
     matched: false,
     message: "Merci ! On n'a pas retrouvé ton inscription automatiquement : l'équipe vérifie et t'envoie ton billet à cette adresse."
   };
+}
+
+// Contact sans inscription retrouvée : gardé avec la soirée (Admin, « Photos et contacts »)
+async function keepDoorContact(supabaseAdmin, { eventId, name, email, phone }) {
+  const { error } = await supabaseAdmin
+    .from("event_contacts")
+    .upsert({ event_id: eventId, name, email, phone, source: "arrivee", consent_at: new Date().toISOString() }, { onConflict: "event_id,email" });
+  if (error) console.error("Contact à l'arrivée non enregistré:", error.message);
 }
 
 function escapeHtml(s) {

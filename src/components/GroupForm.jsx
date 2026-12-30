@@ -1,31 +1,46 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Minus, Plus, Users, UserRound } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
 import { HEARD_FROM_OPTIONS, emptyGroup, groupPayload } from "../lib/groupPayload.js";
+import { emailOk, isInvitationChoice, phoneOk } from "../lib/invitationChoices.js";
+import { authHeaders } from "../lib/sumupClient.js";
+import InvitationChoice from "./InvitationChoice.jsx";
 
 export const MAX_GROUP = 10; // aligné avec api/_registration.js
 
 export { HEARD_FROM_OPTIONS, emptyGroup, groupPayload };
 
-const PHONE_OK = (v) => {
-  const digits = String(v || "").replace(/\D/g, "");
-  return digits.length >= 9 && digits.length <= 15 && /^[+\d\s().-]+$/.test(String(v).trim());
-};
+// Coordonnées d'un membre connecté déjà connues du serveur (null si la lecture échoue : on les demande)
+async function fetchMyContact() {
+  try {
+    const res = await fetch("/api/register-free", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({ action: "my-contact" })
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
 
 // Vérification avant envoi : renvoie un message d'erreur ou ""
 // L'email est obligatoire pour les inscriptions sans compte : on y envoie le billet.
 // Le mobile est obligatoire pour tout le monde (avec ou sans compte) : il sert à te joindre
 // en cas de problème le jour de la soirée.
 export function groupError(group, user, { requireEmail = true } = {}) {
+  if (user && !group.contactReady) return "Un instant, on retrouve tes coordonnées…";
+  if (!group.firstName.trim()) return "Indique ton prénom.";
+  if (!group.lastName.trim()) return "Indique ton nom.";
   if (!user) {
-    if (!group.guestName.trim()) return "Indique ton prénom et ton nom.";
     if (requireEmail && !group.guestEmail.trim()) return "Indique ton email : on t'y envoie ton billet.";
-    if (group.guestEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(group.guestEmail.trim())) {
+    if (group.guestEmail.trim() && !emailOk(group.guestEmail)) {
       return "L'adresse email ne semble pas valide.";
     }
   }
-  if (!group.guestPhone.trim()) return "Indique ton numéro de mobile : on ne t'appelle qu'en cas de problème.";
-  if (!PHONE_OK(group.guestPhone)) return "Le numéro de mobile ne semble pas valide.";
+  if (!group.guestPhone.trim()) return "Indique ton numéro de mobile.";
+  if (!phoneOk(group.guestPhone)) return "Le numéro de mobile ne semble pas valide.";
+  if (!group.privateEvent && !group.invitationsKnown && !isInvitationChoice(group.invitations)) return "Dis-nous si tu veux être invité·e aux prochaines soirées.";
   if (!group.heardFrom) return "Dis-nous comment tu nous as connus (une réponse suffit).";
   return "";
 }
@@ -101,6 +116,36 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
   const contactIsFirst = hideQuantity;
   const namesIsFirst = hideQuantity && !!user;
 
+  // Membre connecté : on ne redemande que ce qui manque
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    fetchMyContact().then((c) => {
+      if (!live) return;
+      onChange((g) => {
+        const [first = "", ...rest] = String(c?.name || "").trim().split(/\s+/);
+        const next = {
+          ...g,
+          firstName: first,
+          lastName: rest.join(" "),
+          guestPhone: c?.phone || g.guestPhone,
+          invitationsKnown: !!c?.invitationsKnown,
+          contactReady: true
+        };
+        return { ...next, editContact: !(next.firstName && next.lastName && phoneOk(next.guestPhone)) };
+      });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+  useEffect(() => {
+    onChange((g) => ({ ...g, privateEvent }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [privateEvent]);
+
   function setName(i, value) {
     const names = [...group.names];
     names[i] = value;
@@ -138,76 +183,74 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
         </p>
       )}
 
-      {!user && (
+      {user && !group.contactReady && (
+        <div style={sectionStyle(contactIsFirst)}>
+          <p style={{ fontSize: 12.5, color: colors.muted, margin: 0 }}>On retrouve tes coordonnées…</p>
+        </div>
+      )}
+
+      {user && group.contactReady && !group.editContact && (
+        <div style={{ ...sectionStyle(contactIsFirst), flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <div style={{ minWidth: 0, fontSize: 13, lineHeight: 1.5 }}>
+            <div style={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+              <UserRound size={14} color={colors.orange} /> {group.firstName} {group.lastName}
+            </div>
+            <div style={{ color: colors.muted, fontSize: 12.5, overflowWrap: "anywhere" }}>{group.guestPhone} · {user.email}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => set({ editContact: true })}
+            style={{ background: "none", border: "none", padding: 6, color: colors.blue, fontWeight: 700, fontSize: 12.5, cursor: "pointer", textDecoration: "underline" }}
+          >
+            Modifier
+          </button>
+        </div>
+      )}
+
+      {(!user || (group.contactReady && group.editContact)) && (
         <div style={sectionStyle(contactIsFirst)}>
           <div style={{ fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-            <UserRound size={14} color={colors.orange} /> {group.quantity > 1 ? "Qui inscrit le groupe ?" : "Tes coordonnées"}
+            <UserRound size={14} color={colors.orange} /> {group.quantity > 1 && !user ? "Qui inscrit le groupe ?" : "Tes coordonnées"}
           </div>
-          <input
-            placeholder="Prénom et nom *"
-            autoComplete="name"
-            value={group.guestName}
-            onChange={(e) => set({ guestName: e.target.value })}
-            style={inputStyle}
-          />
-          <input
-            type="email"
-            placeholder={requireEmail ? "Email * (on t'y envoie ton billet)" : "Email (facultatif)"}
-            autoComplete="email"
-            value={group.guestEmail}
-            onChange={(e) => set({ guestEmail: e.target.value })}
-            style={inputStyle}
-          />
+          {!user && onLogin && (
+            <p style={{ fontSize: 12, color: colors.muted, margin: 0, lineHeight: 1.45 }}>
+              Déjà venu·e ?{" "}
+              <button
+                type="button"
+                onClick={onLogin}
+                style={{ background: "none", border: "none", padding: 0, color: colors.blue, fontWeight: 700, fontSize: 12, cursor: "pointer", textDecoration: "underline" }}
+              >
+                Connecte-toi
+              </button>
+              {" "}pour ne rien ressaisir.
+            </p>
+          )}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <input placeholder="Prénom *" aria-label="Prénom" autoComplete="given-name" value={group.firstName} onChange={(e) => set({ firstName: e.target.value })} style={inputStyle} />
+            <input placeholder="Nom *" aria-label="Nom" autoComplete="family-name" value={group.lastName} onChange={(e) => set({ lastName: e.target.value })} style={inputStyle} />
+          </div>
+          <input type="tel" placeholder="Mobile *" aria-label="Mobile" autoComplete="tel" value={group.guestPhone} onChange={(e) => set({ guestPhone: e.target.value })} style={inputStyle} />
+          {!user && (
+            <input
+              type="email"
+              placeholder={requireEmail ? "Email *" : "Email (facultatif)"}
+              aria-label="Email"
+              autoComplete="email"
+              value={group.guestEmail}
+              onChange={(e) => set({ guestEmail: e.target.value })}
+              style={inputStyle}
+            />
+          )}
           <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 0", lineHeight: 1.4 }}>
-            {privateEvent
-              ? "On t'y envoie ton billet. Un compte Spritz Connection est créé avec cet email pour le retrouver ; tu peux le supprimer à tout moment."
-              : "On t'y envoie ton billet, et un compte Spritz Connection est créé avec cet email pour te faire connaître toute la programmation de nos soirées tout au long de l'année. Désinscription en un clic, suppression du compte à tout moment."}
-          </p>
-          <input
-            type="tel"
-            placeholder="Mobile * (pour te joindre en cas de problème)"
-            autoComplete="tel"
-            value={group.guestPhone}
-            onChange={(e) => set({ guestPhone: e.target.value })}
-            style={inputStyle}
-          />
-          <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 0", lineHeight: 1.4 }}>
-            Ton mobile est transmis au lieu de la soirée, uniquement pour te joindre si besoin le jour J.
-          </p>
-          <p style={{ fontSize: 11.5, color: colors.muted, margin: 0, lineHeight: 1.45 }}>
-            Pas besoin de créer un compte toi-même ni de télécharger l'app.
-            {onLogin && (
-              <>
-                {" "}Déjà inscrit·e sur Spritz Connection ?{" "}
-                <button
-                  type="button"
-                  onClick={onLogin}
-                  style={{ background: "none", border: "none", padding: 0, color: colors.blue, fontWeight: 700, fontSize: 11.5, cursor: "pointer", textDecoration: "underline" }}
-                >
-                  Se connecter
-                </button>
-              </>
-            )}
+            {user ? "" : "Par email : ton billet et les infos de la soirée. Un compte est créé avec cette adresse pour retrouver tes billets ; tu peux le supprimer à tout moment. "}
+            Ton mobile est transmis au lieu, pour te joindre si besoin le jour J.
           </p>
         </div>
       )}
 
-      {user && (
-        <div style={sectionStyle(contactIsFirst)}>
-          <div style={{ fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-            <UserRound size={14} color={colors.orange} /> Ton mobile
-          </div>
-          <input
-            type="tel"
-            placeholder="Mobile * (pour te joindre en cas de problème)"
-            autoComplete="tel"
-            value={group.guestPhone}
-            onChange={(e) => set({ guestPhone: e.target.value })}
-            style={inputStyle}
-          />
-          <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 0", lineHeight: 1.4 }}>
-            Transmis au lieu de la soirée, uniquement pour te joindre si besoin le jour J.
-          </p>
+      {!privateEvent && !group.invitationsKnown && (!user || group.contactReady) && (
+        <div style={sectionStyle(false)}>
+          <InvitationChoice value={group.invitations} onChange={(invitations) => set({ invitations })} />
         </div>
       )}
 

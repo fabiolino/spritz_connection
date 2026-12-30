@@ -5,7 +5,7 @@
 // Seule la case « Je veux recevoir les soirées Spritz Connection » les y ajoute ; l'accord est
 // gardé dans newsletter_consents (voir supabase-migration-newsletter-consents.sql).
 
-import { addToSpritzList } from "./_brevo.js";
+import { addToSpritzList, unsubscribe } from "./_brevo.js";
 
 const DAY = 24 * 3600 * 1000;
 const cleanEmail = (e) => String(e || "").trim().toLowerCase();
@@ -81,13 +81,13 @@ export async function privateOnlyEmails(supabaseAdmin) {
 
 // Accord explicite : on le garde, on lève une ancienne désinscription, puis on ajoute à la liste.
 // Jamais bloquant ; sans accord enregistré, pas d'ajout.
-export async function optIn(supabaseAdmin, { email, name, source, eventId = null }) {
+export async function optIn(supabaseAdmin, { email, name, source, eventId = null, mobile }) {
   const clean = cleanEmail(email);
   if (!clean) return false;
   try {
     const { error } = await supabaseAdmin
       .from("newsletter_consents")
-      .upsert({ email: clean, source, event_id: eventId, consented_at: new Date().toISOString() }, { onConflict: "email" });
+      .upsert({ email: clean, source, event_id: eventId, consented_at: new Date().toISOString(), ...(mobile === undefined ? {} : { mobile }) }, { onConflict: "email" });
     if (error) throw new Error(error.message);
     await supabaseAdmin.from("newsletter_optouts").delete().eq("email", clean);
     return await addToSpritzList(supabaseAdmin, { email: clean, name });
@@ -97,9 +97,27 @@ export async function optIn(supabaseAdmin, { email, name, source, eventId = null
   }
 }
 
-// Case « Je veux recevoir les soirées Spritz Connection » du formulaire d'inscription
+// Réponse à « On t'invite aux prochaines soirées ? » : "all" (email + SMS ou WhatsApp), "email" ou "none".
+// Sans réponse (ancienne version de l'app encore ouverte), rien ne change.
+export async function saveInvitationChoice(supabaseAdmin, { choice, email, name, phone, source, eventId }) {
+  if (!cleanEmail(email)) return false;
+  if (choice === "all" || choice === "email") {
+    return optIn(supabaseAdmin, { email, name, source, eventId, mobile: choice === "all" ? phone || null : null });
+  }
+  if (choice === "none") {
+    try {
+      await unsubscribe(supabaseAdmin, email);
+    } catch (err) {
+      console.error("Refus des invitations non enregistré:", err?.message || err);
+    }
+  }
+  return false;
+}
+
+// Choix fait dans le formulaire d'inscription
 export async function optInFromRegistration(supabaseAdmin, body, reg) {
-  if (body?.newsletter !== true || !reg) return false;
+  const choice = ["all", "email", "none"].includes(body?.invitations) ? body.invitations : null;
+  if ((body?.newsletter !== true && !choice) || !reg) return false;
   try {
     let email = reg.guest_email;
     let name = reg.guest_name;
@@ -108,6 +126,7 @@ export async function optInFromRegistration(supabaseAdmin, body, reg) {
       email = email || profile?.email;
       name = name || profile?.name;
     }
+    if (choice) return await saveInvitationChoice(supabaseAdmin, { choice, email, name, phone: reg.guest_phone, source: "inscription", eventId: reg.event_id });
     return await optIn(supabaseAdmin, { email, name, source: "inscription", eventId: reg.event_id });
   } catch (err) {
     console.error("Accord newsletter non enregistré:", err?.message || err);

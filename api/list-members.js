@@ -1,5 +1,7 @@
 // Déploiement Vercel : POST /api/list-members
-// Protégé par ADMIN_SECRET — renvoie la liste des profils (email, nom, statut membre).
+// Protégé par ADMIN_SECRET — renvoie la liste des profils (email, nom, statut membre) et les mobiles
+// des personnes d'accord pour être invitées par SMS ou WhatsApp.
+//   { action: "mobile-stop", email } : la personne a répondu STOP, on retire son mobile (l'email reste)
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -16,6 +18,12 @@ export default async function handler(req, res) {
   const { adminSecret } = req.body;
   if (!adminSecret || adminSecret !== process.env.ADMIN_SECRET) {
     return res.status(401).json({ error: "Mot de passe administrateur incorrect" });
+  }
+
+  if (req.body.action === "mobile-stop") {
+    const { error } = await supabaseAdmin.from("newsletter_consents").update({ mobile: null }).eq("email", String(req.body.email || "").trim().toLowerCase());
+    if (error) return res.status(500).json({ error: "Retrait impossible" });
+    return res.status(200).json({ ok: true });
   }
 
   try {
@@ -66,7 +74,11 @@ export default async function handler(req, res) {
       people_counted: crew[p.id]?.counted || 0,
       vouchers_available: Math.max(0, Math.floor((crew[p.id]?.counted || 0) / 5) - (p.crew_vouchers_used || 0))
     }));
-    return res.status(200).json({ profiles });
+    const { data: consents, error: consentError } = await supabaseAdmin.from("newsletter_consents").select("email, mobile, consented_at").not("mobile", "is", null).order("consented_at", { ascending: false });
+    if (consentError) console.error("Mobiles d'accord illisibles:", consentError.message);
+    const nameOf = new Map(profiles.map((p) => [String(p.email || "").toLowerCase(), p.name]));
+    const mobiles = (consents || []).map((c) => ({ email: c.email, mobile: c.mobile, name: nameOf.get(c.email) || "" }));
+    return res.status(200).json({ profiles, mobiles });
   } catch (err) {
     console.error("Erreur liste membres:", err);
     return res.status(500).json({ error: "Erreur serveur" });

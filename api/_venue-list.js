@@ -2,6 +2,8 @@
 //
 // Lecture seule : chaque lieu voit les inscrits de SES soirées (nom, places, mobile, email, paiement).
 //   - Connexion par code à 6 chiffres, envoyé aux seules adresses du lieu (venues.contact_email, notify_cc).
+//   - Les lieux sont ouverts un par un : app_settings "venue_list_open" = leurs identifiants, séparés par
+//     des virgules. Sans ce réglage, personne n'a accès.
 //   - Le site ne garde aucune donnée : il relaie ces appels et range la session dans un cookie.
 //   - L'adresse est revérifiée à chaque lecture : la retirer de la fiche du lieu coupe l'accès.
 //   - Les noms disparaissent 7 jours après la soirée, il ne reste que les totaux.
@@ -33,8 +35,12 @@ async function rows(query) {
   return data || [];
 }
 
+const setting = async (db, key) => (await rows(db.from("app_settings").select("value").eq("key", key)))[0]?.value ?? null;
+
 async function venuesFor(db, email) {
-  const venues = await rows(db.from("venues").select("id, name, contact_email, notify_cc"));
+  const open = String((await setting(db, "venue_list_open")) || "").split(/[\s,]+/).filter(Boolean);
+  if (!open.length) return [];
+  const venues = await rows(db.from("venues").select("id, name, contact_email, notify_cc").in("id", open));
   return venues.filter((v) => parseEmails(`${v.contact_email || ""},${v.notify_cc || ""}`).includes(email));
 }
 
@@ -173,8 +179,7 @@ export async function venueList(db, body, now = new Date()) {
     .eq("approved", true)
     .gte("event_date", iso(t - TOTALS_DAYS * DAY))
     .order("event_date", { ascending: true }));
-  const [setting] = await rows(db.from("app_settings").select("value").eq("key", "venue_email_since"));
-  const since = setting ? new Date(setting.value).getTime() : NaN;
+  const since = new Date((await setting(db, "venue_email_since")) ?? NaN).getTime();
   const emailSince = Number.isNaN(since) ? null : since;
 
   const out = await Promise.all(events.map(async (ev) => {

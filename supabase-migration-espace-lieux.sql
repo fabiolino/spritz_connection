@@ -24,3 +24,6 @@ revoke all on public.venue_sessions from anon, authenticated;
 
 -- À lancer SEULEMENT quand le formulaire annonce que le lieu reçoit l'email (PR 23 en ligne) :
 -- insert into public.app_settings (key, value) values ('venue_email_since', now()::text) on conflict (key) do nothing;
+
+-- Ouvrir l'espace à un lieu (identifiants séparés par des virgules ; absent = fermé à tous) :
+-- insert into public.app_settings (key, value) values ('venue_list_open', '<id du lieu>') on conflict (key) do update set value = excluded.value;

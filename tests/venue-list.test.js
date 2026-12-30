@@ -21,8 +21,8 @@ function base(registrations = [], extra = {}) {
     ],
     events: [event(), event({ id: "e2", venue_id: "v2", title: "Karaoké" })],
     registrations,
-    app_settings: [],
-    ...extra
+    ...extra,
+    app_settings: [{ key: "venue_list_open", value: "v1, v2" }, ...(extra.app_settings || [])]
   });
 }
 
@@ -127,6 +127,17 @@ test("une session inventée ou absente est refusée", async () => {
 });
 
 // ---------- Séparation des lieux ----------
+test("un lieu pas encore ouvert ne peut ni recevoir de code ni garder sa session", async () => {
+  const db = base();
+  const session = await login(db, "due@exemple.fr");
+  db.tables.app_settings[0].value = "v1";
+  assert.equal((await venueList(db, { session }, NOW)).status, 401);
+  assert.equal(await mailedCode(db, "due@exemple.fr", plus(MIN)), undefined);
+  assert.match(await mailedCode(db, "uno@exemple.fr", plus(MIN)), /^\d{6}$/);
+  db.tables.app_settings = [];
+  assert.equal(await mailedCode(db, "uno@exemple.fr", plus(2 * MIN)), undefined);
+});
+
 test("un lieu ne voit que ses soirées, quoi qu'il demande", async () => {
   const db = base([reg({ guest_name: "Rose Uno" }), reg({ event_id: "e2", guest_name: "Yanis Due" })]);
   const r = await venueList(db, { session: await login(db), venueId: "v2", eventId: "e2" }, NOW);

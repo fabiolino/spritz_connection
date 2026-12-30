@@ -1,6 +1,6 @@
 import React from "react";
 import { colors, fonts } from "../lib/theme";
-import { SOSPESO_MAX, SOSPESO_MESSAGE_MAX, SOSPESO_PRICE } from "../lib/sospeso";
+import { SOSPESO_DRINKS, SOSPESO_MAX, SOSPESO_MESSAGE_MAX, SOSPESO_PRICE } from "../lib/sospeso";
 import { Stepper } from "./GroupForm.jsx";
 
 export const emptySospeso = { count: 0, message: "", anonymous: true, signature: "" };
@@ -14,7 +14,7 @@ export default function SospesoField({ value, onChange, min = 0 }) {
     <div style={{ border: `2px solid ${value.count ? colors.orange : "#C9D2DA"}`, background: "#fff", borderRadius: 16, padding: 14, marginBottom: 16 }}>
       <div style={{ fontFamily: fonts.display, fontSize: 18, fontWeight: 700, color: colors.navy }}>Laisse un Spritz Sospeso</div>
       <p style={{ fontSize: 13, lineHeight: 1.45, color: colors.muted, margin: "4px 0 12px" }}>
-        Offre un buffet et un verre à quelqu'un que tu ne connaîtras jamais.
+        Offre un buffet et un verre à quelqu'un que tu ne connaîtras jamais. {SOSPESO_DRINKS}
       </p>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <Stepper value={value.count} min={min} max={SOSPESO_MAX} onChange={(count) => set({ count })} label="places offertes" />

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, Lock } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
 import { colors, fonts } from "../lib/theme";
-import { SOSPESO_NAME, SOSPESO_PRICE, sospesoOffer } from "../lib/sospeso";
+import { SOSPESO_DRINKS, SOSPESO_NAME, SOSPESO_PRICE, sospesoOffer } from "../lib/sospeso";
 import { sospesoCall, useSospeso } from "../lib/useSospeso";
 import { authHeaders } from "../lib/sumupClient";
 import GroupForm, { emptyGroup, groupError, groupPayload } from "../components/GroupForm.jsx";
@@ -127,7 +127,7 @@ export default function Sospeso() {
       {status?.open && event && step === "take" && (
         <>
           <h2 style={{ fontFamily: fonts.display, fontSize: 25, color: colors.navy, margin: "6px 0" }}>Une soirée t'attend</h2>
-          <p style={{ fontSize: 14.5, lineHeight: 1.5, margin: "0 0 14px" }}><strong>{event.title}</strong>, {when(event.event_date)}<br />{event.address}<br />{status.label}, déjà payés.</p>
+          <p style={{ fontSize: 14.5, lineHeight: 1.5, margin: "0 0 14px" }}><strong>{event.title}</strong>, {when(event.event_date)}<br />{event.address}<br />{status.label}, déjà payés. {SOSPESO_DRINKS}</p>
           <div style={{ background: colors.navy, color: "#fff", borderRadius: 18, padding: 16, marginBottom: 16 }}>
             <strong style={{ fontSize: 16 }}>On ne te demande pas pourquoi.</strong>
             <p style={{ fontSize: 14, lineHeight: 1.45, margin: "6px 0 0" }}>Si tu peux payer ta place, laisse celle-ci à quelqu'un d'autre.</p>

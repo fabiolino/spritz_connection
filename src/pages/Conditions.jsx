@@ -74,7 +74,7 @@ const SECTIONS = [
     id: "sospeso",
     title: "9. Lo Spritz Sospeso, place offerte à un inconnu",
     paragraphs: [
-      "Une place offerte coûte 15 € et donne droit, pour une personne, à un buffet à volonté et un verre lors d'un Aperitivo. Le paiement est encaissé par le lieu qui accueille la soirée. Il s'agit d'un achat : il n'ouvre droit à aucun reçu fiscal ni réduction d'impôt.",
+      "Une place offerte coûte 15 € et donne droit, pour une personne, à un buffet à volonté et un verre (vin, prosecco, bière ou soda) lors d'un Aperitivo. Le paiement est encaissé par le lieu qui accueille la soirée. Il s'agit d'un achat : il n'ouvre droit à aucun reçu fiscal ni réduction d'impôt.",
       "La place est proposée dans l'application à la première personne qui la demande, sans justificatif. Si personne ne la prend, elle reste disponible pour les soirées suivantes du même lieu. La personne qui offre ne choisit pas la personne qui en profite.",
       "La personne qui offre peut rester anonyme. Son nom et son email ne sont connus que de Spritz Connection. Les mots laissés sont relus avant d'être transmis.",
       "La place est remboursée sur simple demande à l'adresse de contact ci-dessous, tant que personne ne l'a prise.",

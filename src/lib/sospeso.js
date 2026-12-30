@@ -3,6 +3,7 @@
 export const SOSPESO_NAME = "Lo Spritz Sospeso";
 export const SOSPESO_PRICE = 15; // la formule « buffet à volonté + 1 verre » en prévente
 export const SOSPESO_LABEL = "Buffet à volonté + 1 verre";
+export const SOSPESO_DRINKS = "Verre au choix : vin, prosecco, bière ou soda."; // pas de spritz à ce prix
 export const SOSPESO_FIRST_DAY = "2027-01-22"; // première soirée où une place offerte peut être prise
 export const SOSPESO_MAX = 10; // places offertes en un seul paiement
 export const SOSPESO_MESSAGE_MAX = 140;

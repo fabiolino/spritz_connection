@@ -47,21 +47,22 @@ export default function Voucher() {
           <label style={{ display: "block", fontWeight: 700, fontSize: 14, marginTop: 18 }}>
             Personnes venues
             <select value={count} onChange={(e) => setArrived(Number(e.target.value))} style={{ display: "block", width: "100%", marginTop: 5, padding: 12, fontSize: 16, borderRadius: 12, border: "1px solid #C5CED6", background: "#fff", color: colors.navy, fontFamily: "inherit" }}>
-              {Array.from({ length: 21 }, (_, n) => <option key={n} value={n}>{n === 0 ? "Personne n'est venu" : persons(n)}</option>)}
+              {Array.from({ length: 20 }, (_, i) => <option key={i} value={i + 1}>{persons(i + 1)}</option>)}
             </select>
           </label>
-          <button type="button" disabled={busy} style={button(v.arrived_people == null)} onClick={() => run("voucher-confirm", { arrived: count })}>
-            {v.arrived_people == null ? "Confirmer l'arrivée" : "Corriger le nombre"}
+          <button type="button" disabled={busy} style={button(!v.arrived_at)} onClick={() => run("voucher-confirm", { arrived: count })}>
+            {v.arrived_at ? "Corriger le nombre" : "Confirmer l'arrivée"}
           </button>
-          {v.arrived_people != null && <p role="status" style={{ fontSize: 14 }}>Enregistré : {v.arrived_people ? `${persons(v.arrived_people)} venue${v.arrived_people > 1 ? "s" : ""}` : "personne n'est venu"}.</p>}
+          {v.arrived_at && <button type="button" disabled={busy} style={button(false)} onClick={() => run("voucher-confirm", { arrived: null })}>Annuler l'arrivée</button>}
+          {v.arrived_at && <p role="status" style={{ fontSize: 14 }}>Enregistré : {persons(v.arrived_people)} venue{v.arrived_people > 1 ? "s" : ""}.</p>}
         </section>
       )}
       {v && !data.venue && !v.cancelled_at && (
         <>
           {data.payLink && <a href={data.payLink} style={button(true)}>Payer {euro(voucherPayment(v).total)} à La Latteria</a>}
           {data.payLink && <p style={{ fontSize: 14, lineHeight: 1.5 }}>Indique le numéro {v.number} au moment du paiement, pour que La Latteria le retrouve.</p>}
-          <p style={{ fontSize: 14, lineHeight: 1.5 }}>Montre ce voucher à ton arrivée. La Latteria l'a reçu aussi.</p>
-          {!v.paid_at && v.arrived_people == null && (
+          {!["used", "expired"].includes(voucherPayment(v).state) && <p style={{ fontSize: 14, lineHeight: 1.5 }}>Viens le jeudi ou le vendredi de ton choix et montre ce voucher à ton arrivée. La Latteria l'a reçu aussi.</p>}
+          {["due", "link"].includes(voucherPayment(v).state) && (
             <button type="button" disabled={busy} style={button(false)} onClick={() => window.confirm(`Annuler le voucher ${v.number} ?`) && run("voucher-cancel")}>Annuler mon voucher</button>
           )}
         </>

@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { colors, fonts } from "../lib/theme";
-import { dayLabel, persons, voucherPayment } from "../lib/aperoLatteria";
+import { dayLabel, parisDay, persons, voucherPayment } from "../lib/aperoLatteria";
 
 const link = (color) => ({ background: "none", border: "none", padding: "4px 12px 0 0", color, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 });
-const month = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", month: "long", year: "numeric" });
+const month = (d) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", month: "long", year: "numeric" });
 
-// Admin : apéros réguliers de La Latteria. Le total du mois sert à calculer la commission.
+// Admin : apéros réguliers de La Latteria. Les personnes venues dans le mois servent à calculer la commission.
 export default function AdminAperos({ adminSecret }) {
   const [data, setData] = useState(null);
   const [payLink, setPayLink] = useState("");
@@ -32,13 +32,10 @@ export default function AdminAperos({ adminSecret }) {
     setBusy(false);
   }
 
+  const waiting = (data?.vouchers || []).filter((v) => !v.cancelled_at && !v.arrived_at && v.expires_on >= parisDay());
   const months = {};
   for (const v of data?.vouchers || []) {
-    if (v.cancelled_at) continue;
-    const m = (months[month(v.apero_date)] ||= { booked: 0, came: 0, unknown: 0 });
-    m.booked += v.people;
-    m.came += v.arrived_people || 0;
-    if (v.arrived_people == null) m.unknown += 1;
+    if (!v.cancelled_at && v.arrived_at) months[month(v.arrived_at)] = (months[month(v.arrived_at)] || 0) + v.arrived_people;
   }
 
   return (
@@ -60,14 +57,15 @@ export default function AdminAperos({ adminSecret }) {
             <input value={payLink} onChange={(e) => setPayLink(e.target.value)} placeholder="https://" style={{ display: "block", width: "100%", boxSizing: "border-box", padding: 9, margin: "4px 0", borderRadius: 10, border: "1px solid #C5CED6", fontFamily: "inherit", fontSize: 14 }} />
           </label>
           <button type="button" disabled={busy || payLink === data.payLink} style={link(colors.olive)} onClick={() => run("apero-settings", { payLink })}>Enregistrer le lien</button>
-          {Object.entries(months).map(([m, t]) => (
-            <p key={m}><strong>{m} : {persons(t.came)} venue{t.came > 1 ? "s" : ""}</strong>, {t.booked} réservée{t.booked > 1 ? "s" : ""}{t.unknown > 0 && `, arrivée non confirmée pour ${t.unknown} voucher${t.unknown > 1 ? "s" : ""}`}</p>
+          <p>{waiting.length} voucher{waiting.length > 1 ? "s" : ""} à utiliser, pour {persons(waiting.reduce((n, v) => n + v.people, 0))}.</p>
+          {Object.entries(months).map(([m, came]) => (
+            <p key={m}><strong>{m} : {persons(came)} venue{came > 1 ? "s" : ""}</strong></p>
           ))}
           {!data.vouchers.length && <p style={{ color: colors.muted }}>Aucun voucher pour l'instant.</p>}
           {data.vouchers.map((v) => (
             <div key={v.id} style={{ background: "#fff", border: "1px solid #E3E8ED", borderRadius: 12, padding: 12, marginTop: 8 }}>
               <strong>{v.number} · {persons(v.people)}</strong> · {voucherPayment(v).title}<br />
-              {dayLabel(v.apero_date)} · {v.name} · {v.email} · {v.phone}
+              Valable jusqu'au {dayLabel(v.expires_on)} · {v.name} · {v.email} · {v.phone}
               {v.arrived_people != null && <><br />Venues : {v.arrived_people}</>}
               {!v.cancelled_at && (!v.client_email_sent_at || !v.venue_email_sent_at) && (
                 <><br /><span style={{ color: colors.red }}>Email non parti : {[!v.client_email_sent_at && "client", !v.venue_email_sent_at && "La Latteria"].filter(Boolean).join(" et ")}</span>{" "}

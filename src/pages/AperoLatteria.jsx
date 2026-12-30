@@ -5,23 +5,23 @@ import { useAuth } from "../lib/AuthContext";
 import { NAV_HEIGHT } from "../components/BottomNav.jsx";
 import { colors, fonts } from "../lib/theme";
 import { aperoCall } from "../lib/aperoApi";
-import { APERO, dayLabel, euro, persons } from "../lib/aperoLatteria";
+import { APERO, euro, persons } from "../lib/aperoLatteria";
 
 const field = { display: "block", width: "100%", boxSizing: "border-box", border: "1px solid #C5CED6", borderRadius: 12, padding: 12, fontSize: 16, fontFamily: "inherit", color: colors.navy, background: "#fff", marginTop: 5 };
 const label = { display: "block", fontSize: 14, fontWeight: 700, marginBottom: 14 };
 
-// Réserver un apéro régulier de La Latteria (jeudi ou vendredi)
+// Prendre un voucher libre pour un apéro de La Latteria
 export default function AperoLatteria() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const [info, setInfo] = useState(null);
-  const [form, setForm] = useState({ day: "", people: 1, payMethod: "place", guestName: "", guestEmail: "", guestPhone: "" });
+  const [form, setForm] = useState({ people: 1, payMethod: "place", guestName: "", guestEmail: "", guestPhone: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   useEffect(() => {
-    aperoCall("apero-info").then((i) => { setInfo(i); setForm((f) => ({ ...f, day: i.days?.[0] || "" })); }).catch((e) => setError(e.message));
+    aperoCall("apero-info").then(setInfo).catch((e) => setError(e.message));
   }, []);
   useEffect(() => {
     if (user) setForm((f) => ({ ...f, guestName: f.guestName || profile?.name || "", guestEmail: f.guestEmail || user.email || "" }));
@@ -43,19 +43,15 @@ export default function AperoLatteria() {
   return (
     <div style={{ background: "#fff", color: colors.navy, minHeight: "100vh", boxSizing: "border-box", marginBottom: `calc(-${NAV_HEIGHT}px - env(safe-area-inset-bottom))`, padding: `16px 16px calc(${40 + NAV_HEIGHT}px + env(safe-area-inset-bottom))` }}>
       <button type="button" onClick={() => navigate("/")} aria-label="Retour aux soirées" style={{ background: "none", border: "none", padding: 6, marginLeft: -6, color: colors.navy, cursor: "pointer" }}><ChevronLeft size={24} /></button>
-      <h1 style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 1.15, margin: "4px 0 8px" }}>L'apéro de La Latteria, le jeudi et le vendredi</h1>
-      <p style={{ fontSize: 15, lineHeight: 1.5, margin: "0 0 4px" }}>{APERO.content}, {APERO.hours}. <strong>{euro(APERO.price)} par personne</strong>, à régler à La Latteria.</p>
+      <h1 style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 1.15, margin: "4px 0 8px" }}>Un apéro à La Latteria, le soir que tu veux</h1>
+      <p style={{ fontSize: 15, lineHeight: 1.5, margin: "0 0 4px" }}>{APERO.content}. Tous les jeudis et vendredis, {APERO.hours}. <strong>{euro(APERO.price)} par personne</strong>, à régler à La Latteria. Ton voucher est valable un an : tu viens sans choisir de date.</p>
       <p style={{ fontSize: 14, color: colors.muted, margin: "0 0 20px" }}>{APERO.address}</p>
 
       {error && <p role="alert" style={{ color: colors.red }}>{error}</p>}
       {!info && !error && <p style={{ color: colors.muted }}>Chargement…</p>}
       {info && !info.open && <p>Les réservations ne sont pas encore ouvertes.</p>}
-      {info?.open && !info.days.length && <p>Aucune date disponible pour le moment.</p>}
-      {info?.open && info.days.length > 0 && (
+      {info?.open && (
         <form onSubmit={book}>
-          <label style={label}>Quel soir ?
-            <select value={form.day} onChange={set("day")} style={field}>{info.days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</select>
-          </label>
           <label style={label}>Combien êtes-vous, toi compris ?
             <select value={form.people} onChange={set("people")} style={field}>
               {Array.from({ length: APERO.maxPeople }, (_, i) => <option key={i} value={i + 1}>{persons(i + 1)}, {euro(APERO.price * (i + 1))}</option>)}
@@ -72,9 +68,9 @@ export default function AperoLatteria() {
           <label style={label}>Prénom et nom<input required autoComplete="name" value={form.guestName} onChange={set("guestName")} style={field} /></label>
           <label style={label}>Email<input required type="email" autoComplete="email" value={form.guestEmail} onChange={set("guestEmail")} style={field} /></label>
           <label style={label}>Mobile<input required type="tel" autoComplete="tel" value={form.guestPhone} onChange={set("guestPhone")} style={field} /></label>
-          <p style={{ fontSize: 13.5, lineHeight: 1.5, color: colors.muted }}>Ton voucher t'est envoyé par email, et à La Latteria avec ton nom et ton mobile. Annulation gratuite jusqu'à la veille.</p>
+          <p style={{ fontSize: 13.5, lineHeight: 1.5, color: colors.muted }}>Ton voucher t'est envoyé par email, et à La Latteria avec ton nom et ton mobile. Tu peux l'annuler tant qu'il n'est ni payé ni utilisé.</p>
           <button disabled={busy} style={{ width: "100%", background: colors.orange, color: "#fff", border: "none", borderRadius: 14, padding: 15, fontWeight: 700, fontSize: 16, cursor: "pointer", fontFamily: "inherit" }}>
-            {busy ? "Un instant…" : `Réserver pour ${persons(Number(form.people))}`}
+            {busy ? "Un instant…" : `Prendre un voucher pour ${persons(Number(form.people))}`}
           </button>
         </form>
       )}

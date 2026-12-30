@@ -153,6 +153,9 @@ export default function AdminEventExtras({ event, tickets, extras, adminSecret }
             <a style={btn} href={`/event/${event.id}/qr-table`} target="_blank" rel="noreferrer">
               <QrCode size={13} /> QR code de table
             </a>
+            <a style={btn} href={`/event/${event.id}/qr-entree`} target="_blank" rel="noreferrer">
+              <QrCode size={13} /> QR code de l'entrée
+            </a>
             <button style={btn} onClick={() => copy(photosMsg, "Message des photos copié : colle-le dans le groupe Meet5.")}>
               <Copy size={13} /> Message photos
             </button>

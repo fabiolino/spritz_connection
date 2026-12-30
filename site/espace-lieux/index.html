@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Espace des lieux | Spritz Connection</title>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#062B49;--orange:#E8590C;--gold:#FFC52B;--ink:#14243a;--soft:#53637a;--line:#d5dce5;--ok:#1d6b45;--okb:#dff2e7;--due:#8a3a00;--dueb:#ffe3d1;--chk:#6a4d00;--chkb:#ffefb8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#fff;color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Playfair Display",Georgia,serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.w{max-width:1100px;margin:0 auto;padding:0 20px}
+header.top{background:var(--navy);color:#fff}
+.top .w{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;padding-block:22px}
+.top p{margin:0 0 4px;color:#cdd9e6;font-size:15px}
+.top h1{font-size:clamp(30px,5vw,42px)}
+.ghost{background:none;border:1px solid #7f95ab;color:#fff;border-radius:99px;min-height:44px;padding:0 18px}
+.days{display:flex;gap:10px;overflow-x:auto;padding:18px 0 14px;scroll-snap-type:x proximity}
+.days button{flex:none;scroll-snap-align:start;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:176px}
+.days b{display:block}.days span{font-size:14px;color:var(--soft)}
+.days [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.days [aria-pressed=true] span{color:#cdd9e6}
+.head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:end;padding:14px 0 20px}
+.head h2{font-size:clamp(28px,4vw,36px);color:var(--navy)}
+.head p{margin:6px 0 0;color:var(--soft)}
+.main{background:var(--orange);border:0;color:#fff;font-weight:700;border-radius:99px;min-height:48px;padding:0 24px}
+.main{background:#c94a05}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line)}
+.sum div{padding:16px 16px 16px 0}
+.sum div+div{border-left:1px solid var(--line);padding-left:16px}
+.sum strong{display:block;font-size:34px;line-height:1.1;color:var(--navy);font-variant-numeric:tabular-nums}
+.sum small{font-size:14px;color:var(--soft);display:block}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding:18px 0 10px}
+.tools input{flex:1 1 220px;border:1px solid #8796a8;border-radius:10px;min-height:44px;padding:0 14px;background:#fff}
+.f{display:flex;flex-wrap:wrap;gap:6px}
+.f button{border:1px solid var(--line);background:#fff;border-radius:99px;min-height:44px;padding:0 14px;font-size:15px}
+.f [aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;color:var(--soft);font-weight:500;padding:8px 12px 8px 0;border-bottom:1px solid var(--navy)}
+td{padding:12px 12px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td small{display:block;color:var(--soft);font-size:14px}
+.n{font-weight:700}
+.mel{overflow-wrap:anywhere}.tel{color:var(--navy);white-space:nowrap}
+.p{display:inline-block;border-radius:6px;padding:2px 9px;font-weight:700;font-size:15px;white-space:nowrap}
+.paye{background:var(--okb);color:var(--ok)}.payer{background:var(--dueb);color:var(--due)}.verif,.attente{background:var(--chkb);color:var(--chk)}
+.info{margin:22px 0 48px;color:var(--soft);font-size:15px;max-width:68ch}
+.empty{padding:34px 0;color:var(--soft)}
+.done{padding:30px 0 60px;max-width:62ch}
+.login{max-width:430px;margin:0 auto;padding:48px 20px 80px}
+.login h2{font-size:32px;color:var(--navy);margin-bottom:10px}
+.login label{display:block;font-weight:700;margin:22px 0 6px}
+.login input{width:100%;min-height:50px;border:1px solid #8796a8;border-radius:10px;padding:0 14px;background:#fff}
+.login #code{font-size:26px;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+.login .main{width:100%;margin-top:16px}
+.login p{color:var(--soft);margin:12px 0 0}
+dialog{border:0;border-radius:16px;padding:26px;max-width:480px;width:calc(100% - 32px);color:var(--ink)}
+dialog::backdrop{background:rgba(6,43,73,.6)}
+dialog h2{font-size:26px;color:var(--navy)}
+dialog .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.sec{background:#fff;border:1px solid var(--navy);color:var(--navy);border-radius:99px;min-height:48px;padding:0 20px}
+[hidden]{display:none!important}
+@media(max-width:680px){
+.sum{grid-template-columns:1fr 1fr}.sum div:nth-child(3){border-left:0;padding-left:0}.sum div:nth-child(n+3){border-top:1px solid var(--line)}
+.head .main{width:100%}
+thead{display:none}tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+td{border:0;padding:0}td:nth-child(1){grid-column:1;grid-row:1}td:nth-child(4){grid-column:2;grid-row:1/3;text-align:right;max-width:180px}td:nth-child(2){grid-column:1;grid-row:2}td:nth-child(3){grid-column:1/3;grid-row:3}
+}
+.arr{margin:28px 0 6px;color:var(--navy);font-size:18px}.arrl{list-style:none;margin:0;padding:0}.arrl li{display:flex;flex-wrap:wrap;gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.gratuit{background:#e8edf3;color:var(--navy)}
+.err{color:#9c2400!important;font-weight:500}
+.link{background:none;border:0;padding:12px 0;color:var(--navy);text-decoration:underline;min-height:44px}
+button:disabled{opacity:.6;cursor:default}
+</style></head><body>
+<header class="top"><div class="w"><div><p>Spritz Connection, espace des lieux</p><h1 id="venue">Connexion</h1></div><button class="ghost" id="quit" hidden>Se déconnecter</button></div></header>
+<p class="w empty" id="wait" role="status">Chargement…</p>
+<section id="v-login" hidden><div class="login">
+<form id="s1"><h2>Vos inscrits, soirée par soirée</h2><p>Pas de mot de passe : nous vous envoyons un code par email.</p><label for="mail">Votre email</label><input id="mail" type="email" required maxlength="254" autocomplete="email"><button class="main">Recevoir mon code</button><p>Seules les adresses enregistrées pour votre lieu reçoivent un code.</p></form>
+<form id="s2" hidden><h2>Entrez votre code</h2><p>Si <strong id="to"></strong> est enregistrée pour votre lieu, un code vient d'y arriver. Il est valable 10 minutes. Pensez à regarder dans les indésirables.</p><label for="code">Code à 6 chiffres</label><input id="code" inputmode="numeric" required maxlength="7" pattern="[0-9 ]{6,7}" autocomplete="one-time-code"><button class="main">Voir mes soirées</button><p>Cet appareil restera connecté 30 jours. Sur un appareil partagé, pensez à vous déconnecter.</p><button type="button" class="link" id="again">Changer d'adresse ou demander un nouveau code</button></form>
+<p id="lmsg" class="err" role="alert"></p>
+</div></section>
+<main class="w" id="v-list" hidden><nav class="days" id="days" aria-label="Vos soirées"></nav><div id="ev"></div></main>
+<dialog id="dl" aria-labelledby="dlt"><h2 id="dlt">Récupérer la liste</h2><p id="dlp"></p><div class="row"><button class="main" id="file">Fichier pour Excel</button><button class="sec" id="copy">Copier la liste</button><button class="sec" id="close">Fermer</button></div><p id="msg" role="status"></p><p>Ces coordonnées servent uniquement à cette soirée, pas à vos promotions. Supprimez le fichier ensuite.</p></dialog>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N={paye:"Payé",payer:"À régler sur place",attente:"En attente",verif:"À vérifier",gratuit:"Gratuit"};
+const pl=(n,a,b)=>n+" "+(n>1?b:a),euro=n=>n.toLocaleString("fr-FR",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+" €";
+const paris=(d,o)=>new Date(d).toLocaleString("fr-FR",{timeZone:"Europe/Paris",...o});
+const day=d=>{const s=paris(d,{weekday:"long",day:"numeric",month:"long"});return s[0].toUpperCase()+s.slice(1)},hour=d=>paris(d,{hour:"numeric",minute:"2-digit"}).replace(":"," h ").replace(/ 00$/,"");
+const tel=p=>{let d=p.replace(/[^\d+]/g,"").replace(/^(\+33|0033)0?/,"0");return /^0\d{9}$/.test(d)?d.replace(/(\d\d)(?=\d)/g,"$1 "):p};
+let D=null,cur=0,flt="",q="",mail="";
+async function call(action,more){let r;try{r=await fetch("/api/espace-lieux",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...more})})}catch{return{status:0,error:"Pas de connexion internet. Réessayez."}}return{...await r.json().catch(()=>({})),status:r.status}}
+function login(msg){D=null;$("ev").innerHTML=$("days").innerHTML="";if($("dl").open)$("dl").close();$("wait").hidden=$("v-list").hidden=$("quit").hidden=true;$("v-login").hidden=false;$("s1").hidden=false;$("s2").hidden=true;$("venue").textContent="Connexion";$("lmsg").textContent=msg||""}
+async function load(first){const r=await call("liste");
+if(r.status==401)return login(first?"":"Votre connexion a expiré. Demandez un nouveau code.");
+if(r.status!=200){if(!D){$("v-login").hidden=true;$("wait").hidden=false;$("wait").textContent=r.error||"Service momentanément indisponible. Rechargez la page dans quelques minutes."}return}
+const keep=D&&D.events[cur];D=r;
+cur=keep?Math.max(0,D.events.findIndex(e=>e.date==keep.date&&e.title==keep.title&&e.venue==keep.venue)):Math.max(0,D.events.findIndex(e=>!e.past));
+$("wait").hidden=$("v-login").hidden=true;$("v-list").hidden=$("quit").hidden=false;$("venue").textContent=D.venues.join(", ");ev()}
+const where=e=>D.venues.length>1?esc(e.venue)+", ":"";
+function days(){$("days").innerHTML=D.events.map((e,i)=>`<button data-i="${i}" aria-pressed="${i==cur}"><b>${day(e.date)}</b><span>${where(e)}${esc(e.title)}<br>${e.people?pl(e.totals.expected,"personne","personnes"):"Passée"}</span></button>`).join("");const b=$("days").children[cur];if(b)$("days").scrollLeft=b.offsetLeft-$("days").offsetLeft-20}
+const who=p=>p.with.length?"avec "+p.with.join(", "):"";
+function rows(){const l=D.events[cur].people.filter(p=>(!flt||p.state==flt)&&(p.name+" "+who(p)+" "+(p.phone?tel(p.phone):"")+" "+(p.email||"")).toLowerCase().includes(q.trim().toLowerCase()));
+$("tb").innerHTML=l.map(p=>`<tr><td><span class="n">${esc(p.name)}</span>${who(p)?`<small>${esc(who(p))}</small>`:""}</td><td>${p.duplicate?"Doublon":pl(p.places,"place","places")}</td><td>${p.phone?`<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g,""))}">${esc(tel(p.phone))}</a>`:""}${p.email?`<small class="mel">${esc(p.email)}</small>`:""}</td><td><span class="p ${N[p.state]?p.state:""}">${N[p.state]||""}</span>${p.detail||p.state=="payer"?`<small>${p.state=="payer"?euro(p.due):esc(p.detail)}</small>`:""}</td></tr>`).join("");
+$("none").hidden=l.length>0;$("tab").hidden=!l.length;document.querySelectorAll(".f button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f==flt))}
+function ev(){days();const e=D.events[cur];
+if(!e){$("ev").innerHTML='<p class="empty">Aucune soirée pour le moment. Elles apparaîtront ici dès leur publication.</p>';return}
+const t=e.totals,h=x=>`<div class="head"><div><h2>${esc(e.title)}</h2><p>${where(e)}${day(e.date)}, ${hour(e.date)}</p></div>${x}</div>`;
+if(!e.people){$("ev").innerHTML=h("")+`<div class="done"><p><strong>${pl(t.expected,"personne inscrite","personnes inscrites")}, dont ${t.paid} ${t.paid>1?"avaient":"avait"} payé.</strong></p><p>La liste n'est plus visible 7 jours après la soirée. Seuls les totaux restent.</p></div>`;return}
+if(!e.people.length){$("ev").innerHTML=h("")+'<p class="empty">Aucun inscrit pour le moment. Les noms apparaîtront ici dès la première inscription.</p>';return}
+$("ev").innerHTML=h('<button class="main" id="get">Récupérer la liste</button>')+
+`<div class="sum"><div><strong>${t.expected}</strong><small>${t.expected>1?"personnes attendues":"personne attendue"}</small></div><div><strong>${t.paid}</strong><small>${t.paid>1?"ont payé":"a payé"}</small></div><div><strong>${euro(t.due)}</strong><small>à encaisser, ${pl(t.duePeople,"personne","personnes")}</small></div><div><strong>${t.pending}</strong><small>en attente de paiement, non ${t.pending>1?"comptées":"comptée"}</small></div></div>
+<div class="tools"><input id="q" type="search" placeholder="Chercher un nom" aria-label="Chercher un nom" value="${esc(q)}"><div class="f"><button data-f="">Tous</button><button data-f="paye">Payé</button><button data-f="payer">Sur place</button><button data-f="attente">En attente</button></div></div>
+<table id="tab"><thead><tr><th>Nom</th><th>Places</th><th>Coordonnées</th><th>Paiement</th></tr></thead><tbody id="tb"></tbody></table><p id="none" class="empty" hidden>Aucun nom ne correspond.</p>
+${e.arrivals.length?`<h3 class="arr">Coordonnées laissées à l'arrivée</h3><ul class="arrl">${e.arrivals.map(c=>`<li><span class="n">${esc(c.name)}</span> ${c.phone?`<a class="tel" href="tel:${esc(c.phone.replace(/[^\d+]/g,""))}">${esc(tel(c.phone))}</a>`:""} <span class="mel">${esc(c.email)}</span></li>`).join("")}</ul>`:""}
+<p class="info">Liste à jour ${day(D.at).toLowerCase()} à ${hour(D.at)}. Vous la consultez sans pouvoir la modifier. Une erreur, ou un paiement reçu directement chez vous ? Écrivez à <a href="mailto:fabio@spritzconnection.fr">fabio@spritzconnection.fr</a>, nous corrigeons.</p>`;
+$("q").oninput=x=>{q=x.target.value;rows()};$("get").onclick=()=>{$("dlp").textContent=`${e.title}, ${day(e.date).toLowerCase()} : noms, places, coordonnées et paiements.`;$("msg").textContent="";$("dl").showModal()};rows()}
+$("days").onclick=x=>{const b=x.target.closest("button");if(b){cur=+b.dataset.i;flt=q="";ev();$("days").children[cur].focus()}};
+$("ev").onclick=x=>{const b=x.target.closest(".f button");if(b){flt=b.dataset.f;rows()}};
+// Un nom qui commence par = + - @ serait lu comme une formule par Excel
+const safe=c=>{c=String(c??"").replace(/[\t\r\n]+/g," ");return /^[=+\-@]/.test(c)?"'"+c:c};
+const csv=s=>[["Nom","Places","Mobile","Email","Paiement","Précision","À encaisser (€)","Accompagnants"],...D.events[cur].people.map(p=>[p.name,p.duplicate?0:p.places,p.phone?tel(p.phone):"",p.email||"",N[p.state],p.detail,p.state=="payer"?String(p.due).replace(".",","):"",p.with.join(", ")]),...D.events[cur].arrivals.map(c=>[c.name,"",c.phone?tel(c.phone):"",c.email||"","","Coordonnées laissées à l'arrivée","",""])].map(r=>r.map(c=>s==";"?'"'+safe(c).replace(/"/g,'""')+'"':safe(c)).join(s)).join("\r\n");
+$("file").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv(";")],{type:"text/csv;charset=utf-8"}));a.download="inscrits-"+new Date(D.events[cur].date).toLocaleDateString("sv-SE",{timeZone:"Europe/Paris"})+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);$("msg").textContent="Fichier téléchargé."};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(csv("\t"));$("msg").textContent="Liste copiée."}catch{$("msg").textContent="La copie a été refusée par le navigateur."}};
+$("close").onclick=()=>$("dl").close();
+const busy=async(f,go)=>{const b=f.querySelector(".main");b.disabled=true;$("lmsg").textContent="";try{await go()}finally{b.disabled=false}};
+$("s1").onsubmit=x=>{x.preventDefault();busy($("s1"),async()=>{mail=$("mail").value.trim();const r=await call("code",{email:mail});if(r.status!=200)return $("lmsg").textContent=r.error||"Réessayez dans quelques minutes.";$("to").textContent=mail;$("s1").hidden=true;$("s2").hidden=false;$("code").value="";$("code").focus()})};
+$("s2").onsubmit=x=>{x.preventDefault();busy($("s2"),async()=>{const r=await call("connexion",{email:mail,code:$("code").value});if(r.status!=200)return $("lmsg").textContent=r.error||"Réessayez dans quelques minutes.";await load()})};
+$("again").onclick=()=>{login();$("mail").focus()};
+$("quit").onclick=async()=>{const r=await call("deconnexion");r.status==200?login():alert(r.error)};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&D&&!$("dl").open&&Date.now()-new Date(D.at)>6e4)load()});
+load(true);
+}</script></body></html>

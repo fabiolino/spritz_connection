@@ -34,6 +34,8 @@ import EventPhotos from "./pages/EventPhotos.jsx";
 import TableJoin from "./pages/TableJoin.jsx";
 import TableCard from "./pages/TableCard.jsx";
 import Updates from "./pages/Updates.jsx";
+import AperoLatteria from "./pages/AperoLatteria.jsx";
+import Voucher from "./pages/Voucher.jsx";
 import Privacy from "./pages/Privacy.jsx";
 import Conditions from "./pages/Conditions.jsx";
 import VenueTerms from "./pages/VenueTerms.jsx";
@@ -122,6 +124,8 @@ export default function App() {
           <Route path="/lieu/:token" element={<VenueSpace />} />
           <Route path="/commanditaire/:token" element={<ClientSpace />} />
           <Route path="/note/:regId" element={<RateEvent />} />
+          <Route path="/apero-latteria" element={<AperoLatteria />} />
+          <Route path="/voucher/:id" element={<Voucher />} />
           <Route path="/nouveautes" element={<Updates />} />
           <Route path="/confidentialite" element={<Privacy />} />
           <Route path="/conditions" element={<Conditions />} />

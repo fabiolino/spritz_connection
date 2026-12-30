@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabaseClient";
 import { colors, fonts } from "../lib/theme";
 import InviteButtons from "../components/InviteButtons.jsx";
 import AdminVenues from "../components/AdminVenues.jsx";
+import AdminAperos from "../components/AdminAperos.jsx";
 import AdminMembers from "../components/AdminMembers.jsx";
 import PasswordInput from "../components/PasswordInput.jsx";
 import AdminAddRegistration from "../components/AdminAddRegistration.jsx";
@@ -1336,6 +1337,7 @@ export default function Admin() {
 {show("lieux") && (
 <>
       <AdminVenues adminSecret={adminSecret} />
+      <AdminAperos adminSecret={adminSecret} />
 
       <div style={{ marginBottom: 28 }}>
         <h2 style={{ fontFamily: fonts.display, fontSize: 16, margin: "0 0 10px", display: "flex", alignItems: "center", gap: 6 }}>

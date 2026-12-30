@@ -11,6 +11,7 @@ import { distanceKm } from "../lib/categories";
 import { useCategories } from "../lib/CategoriesContext";
 import { CategoryIcon } from "../lib/eventIcons";
 import { eventCover } from "../lib/covers";
+import AperoTile from "../components/AperoTile.jsx";
 import { shareContent } from "../lib/share";
 import WhatsAppContact from "../components/WhatsAppContact.jsx";
 import GiftTile from "../components/GiftTile.jsx";
@@ -473,6 +474,8 @@ export default function Feed() {
           </React.Fragment>
         );
       })}
+
+      {!loading && <AperoTile />}
 
       <button
         onClick={() => navigate("/propose-event")}

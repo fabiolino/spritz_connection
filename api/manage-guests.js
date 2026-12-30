@@ -9,6 +9,7 @@ import { notifyRegistration } from "./_notify.js";
 import { addManyToSpritzList, unsubscribe } from "./_brevo.js";
 import { privateOnlyEmails } from "./_newsletter.js";
 import { geocodeAddress } from "./_geocode.js";
+import { listVouchers, resendVoucher, saveAperoSettings } from "./_aperos.js";
 import { ingest, listLinks, setLink, processPending } from "./_external.js";
 import { notifyWaitlist, waitlistFor } from "./_waitlist.js";
 import { ratingsFor } from "./_ratings.js";
@@ -491,6 +492,13 @@ export default async function handler(req, res) {
         .eq("id", profileId);
       if (updErr) throw updErr;
       return res.status(200).json({ ok: true, available: available - n });
+    }
+
+    // Apéros réguliers de La Latteria : vouchers, ouverture, lien de paiement, renvoi d'un email
+    if (action === "apero-list") return res.status(200).json(await listVouchers(supabaseAdmin));
+    if (action === "apero-settings" || action === "apero-resend") {
+      const { status, ...rest } = action === "apero-settings" ? await saveAperoSettings(supabaseAdmin, req.body) : await resendVoucher(supabaseAdmin, req.body.id);
+      return res.status(status).json({ ok: status === 200, ...rest });
     }
 
     // Envoyer (ou renvoyer) le billet par email — en ajoutant l'email s'il manquait

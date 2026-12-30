@@ -12,6 +12,18 @@ import { addTaken, entryTotal, insertRegistration, isFormulaEvent, roundCents, A
 
 export const EXTERNAL_SOURCE_LABEL = "Autre application";
 
+// Inscrit·e depuis une autre application, mais pas encore validé·e chez nous : la personne doit
+// s'inscrire dans l'app (coordonnées, puis paiement en ligne ou choix « sur place »).
+export function isPendingImport(r) {
+  return !r.paid && !r.external && r.source === EXTERNAL_SOURCE_LABEL;
+}
+
+// Ligne créée par l'import (et rien d'autre) : la seule qu'un départ de l'autre application peut effacer.
+// Une inscription faite dans notre app, payée ou à régler sur place, n'est jamais supprimée.
+function isImportedOnly(r) {
+  return !r.paid && !r.sumup_checkout_id && r.option === "manuel" && (!!r.external || r.source === EXTERNAL_SOURCE_LABEL);
+}
+
 function clean(s, max = 120) {
   return String(s || "")
     .replace(/[​-‍﻿͏]/g, "")
@@ -144,7 +156,7 @@ async function applyImport(supabaseAdmin, imp, eventId) {
       .eq("id", eventId)
       .maybeSingle();
     if (!ev) return { status: "pending" };
-    // Pas de prévente : la personne paiera sur place, au tarif sur place
+    // Pas de prévente : si la personne paie sur place, ce sera au tarif sur place
     // (soirée à formules : la formule de base, au prix sur place).
     let amount = 0;
     if (!ev.is_free) {
@@ -172,8 +184,9 @@ async function applyImport(supabaseAdmin, imp, eventId) {
       amount,
       paid,
       paid_at: paid ? new Date().toISOString() : null,
-      external: !paid
+      external: false // soirée payante : en attente, la place n'est pas comptée
     });
+    if (!paid) return { status: "imported", registration_id: reg.id };
     await addTaken(supabaseAdmin, eventId, 1);
     // Lieu prévenu si c'est le jour même après 14 h ; pas d'email à l'équipe
     await notifyRegistration(supabaseAdmin, reg, ev, { skipTeam: true }).catch(() => {});
@@ -182,7 +195,7 @@ async function applyImport(supabaseAdmin, imp, eventId) {
   // Départ : on retire l'inscription correspondante et on libère la place
   const { data: regs } = await supabaseAdmin
     .from("registrations")
-    .select("id, event_id, quantity, paid, external, sumup_checkout_id")
+    .select("id, event_id, quantity, paid, external, source, option, sumup_checkout_id")
     .eq("event_id", eventId)
     .eq("external_ref", ref)
     .order("created_at", { ascending: false })
@@ -191,14 +204,14 @@ async function applyImport(supabaseAdmin, imp, eventId) {
   if (!reg) return { status: "no-match" };
   // Un départ Meet5 ne doit jamais supprimer une réservation déjà réglée sur Spritz/SumUp.
   // On retire seulement le rattachement externe ; l'inscription et son paiement restent intacts.
-  if (reg.paid || reg.sumup_checkout_id || !reg.external) {
+  if (!isImportedOnly(reg)) {
     await supabaseAdmin.from("registrations").update({ external_ref: null }).eq("id", reg.id);
     return { status: "left-linked", registration_id: reg.id };
   }
   await supabaseAdmin.from("registration_options").delete().eq("registration_id", reg.id);
   const { error: deleteError } = await supabaseAdmin.from("registrations").delete().eq("id", reg.id);
   if (deleteError) throw deleteError;
-  await addTaken(supabaseAdmin, eventId, -(reg.quantity || 1));
+  if (reg.external) await addTaken(supabaseAdmin, eventId, -(reg.quantity || 1));
   await notifyWaitlist(supabaseAdmin, eventId);
   return { status: "cancelled", registration_id: reg.id };
 }
@@ -393,20 +406,20 @@ export async function setLink(supabaseAdmin, { source, externalId, eventId, igno
       // On retire les inscriptions importées de l'ancienne soirée
       const { data: regs } = await supabaseAdmin
         .from("registrations")
-        .select("id, quantity, paid, external, sumup_checkout_id")
+        .select("id, quantity, paid, external, source, option, sumup_checkout_id")
         .eq("event_id", link.event_id)
         .like("external_ref", `${source}:${externalId}:%`);
       for (const r of regs || []) {
         // Un changement de rattachement Meet5 ne doit pas effacer un paiement confirmé
         // ni une inscription créée directement dans Spritz Connection.
-        if (r.paid || r.sumup_checkout_id || !r.external) {
+        if (!isImportedOnly(r)) {
           await supabaseAdmin.from("registrations").update({ external_ref: null }).eq("id", r.id);
           continue;
         }
         await supabaseAdmin.from("registration_options").delete().eq("registration_id", r.id);
         const { error: deleteError } = await supabaseAdmin.from("registrations").delete().eq("id", r.id);
         if (deleteError) throw deleteError;
-        await addTaken(supabaseAdmin, link.event_id, -(r.quantity || 1));
+        if (r.external) await addTaken(supabaseAdmin, link.event_id, -(r.quantity || 1));
       }
     }
     // Toutes les notifications de l'annonce sont rejouées sur le nouveau choix

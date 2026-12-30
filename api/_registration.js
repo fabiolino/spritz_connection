@@ -142,6 +142,62 @@ export function pickOptions(allOptions, body) {
     .map((o) => ({ id: o.id, label: o.label, price: o.price, quantity: wanted[o.id] }));
 }
 
+// ---------- Règle du 30/12/2026 : validé si payé, ou si la personne a choisi de payer sur place ----------
+//   - payé                       : paid = true
+//   - paie sur place (validé)    : external = true, option = "sur-place" (choisi dans l'app) ou "manuel" (équipe)
+//   - lien de paiement externe   : external = true, reservation_expires_at rempli → place tenue, PAS de billet
+//   - pas validé                 : ni paid ni external → pas de billet, place non comptée
+export const ONSITE_OPTION = "sur-place";
+
+export function awaitingLinkPayment(reg) {
+  return !reg.paid && !!reg.external && !!reg.reservation_expires_at;
+}
+
+// Choix au prix du jour J (sans prix sur place renseigné : prix de prévente)
+export function atOnsitePrice(chosen, allOptions) {
+  return chosen.map((o) => {
+    const full = allOptions.find((x) => x.id === o.id);
+    return { ...o, price: Number(full?.onsite_price) || Number(o.price) || 0 };
+  });
+}
+
+export function onsiteEntryTotal(event, quantity) {
+  return (Number(event.price_nonmember) || Number(event.price_member) || 0) * quantity;
+}
+
+// Réservations « sur place » non réglées d'une même personne pour une soirée
+async function onsiteBookings(supabaseAdmin, { eventId, userId, email }) {
+  const { data, error } = await supabaseAdmin
+    .from("registrations")
+    .select("id, user_id, guest_email, quantity")
+    .eq("event_id", eventId)
+    .eq("option", ONSITE_OPTION)
+    .eq("paid", false);
+  if (error) throw error;
+  return (data || []).filter((r) => (userId && r.user_id === userId) || (email && String(r.guest_email || "").toLowerCase() === email));
+}
+
+export async function hasOnsiteBooking(supabaseAdmin, who) {
+  return (await onsiteBookings(supabaseAdmin, who)).length > 0;
+}
+
+// La personne avait choisi « sur place » et vient de payer en ligne : le paiement remplace la réservation.
+// Seulement pour le même nombre de places : sinon ce sont peut-être des places en plus.
+export async function replaceOnsiteBooking(supabaseAdmin, reg) {
+  if (!reg?.event_id || !reg.user_id) return;
+  try {
+    const old = (await onsiteBookings(supabaseAdmin, { eventId: reg.event_id, userId: reg.user_id }))
+      .find((r) => r.id !== reg.id && (r.quantity || 1) === (reg.quantity || 1));
+    if (!old) return;
+    await supabaseAdmin.from("registration_options").delete().eq("registration_id", old.id);
+    const { data: gone, error } = await supabaseAdmin.from("registrations").delete().eq("id", old.id).eq("paid", false).select("id");
+    if (error) throw error;
+    if (gone && gone[0]) await addTaken(supabaseAdmin, reg.event_id, -(old.quantity || 1));
+  } catch (e) {
+    console.error("Réservation sur place non remplacée:", e?.message);
+  }
+}
+
 // Comptes SumUp : chaque lieu peut encaisser sur son propre compte.
 //   - sans compte (account vide) : compte de Spritz Connection (SUMUP_API_KEY / SUMUP_MERCHANT_CODE)
 //   - compte « latteria » : variables SUMUP_API_KEY_LATTERIA et SUMUP_MERCHANT_CODE_LATTERIA
@@ -275,7 +331,7 @@ export async function resolveReferrer(supabaseAdmin, refCode, userId) {
 export async function confirmExternalPayment(supabaseAdmin, registrationId) {
   const { data: reg, error: readError } = await supabaseAdmin
     .from("registrations")
-    .select("id, event_id, quantity, paid, external, reservation_expired_at")
+    .select("id, event_id, quantity, paid, external, reservation_expired_at, reservation_expires_at")
     .eq("id", registrationId)
     .maybeSingle();
   if (readError) throw readError;
@@ -297,5 +353,5 @@ export async function confirmExternalPayment(supabaseAdmin, registrationId) {
     const { data: ev } = await supabaseAdmin.from("events").select("seats, taken").eq("id", reg.event_id).maybeSingle();
     full = !!(ev && ev.seats > 0 && (ev.taken || 0) > ev.seats);
   }
-  return { changed: true, revived: wasExpired, overbooked: full };
+  return { changed: true, revived: wasExpired, overbooked: full, viaLink: !!reg.reservation_expires_at };
 }

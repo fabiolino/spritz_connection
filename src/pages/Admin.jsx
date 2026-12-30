@@ -415,7 +415,7 @@ export default function Admin() {
         return;
       }
       setEventTickets(data.tickets || []);
-      setTicketExtras({ waitlist: data.waitlist || [], ratings: data.ratings || null, contacts: data.contacts || [], media: data.media || [] });
+      setTicketExtras({ waitlist: data.waitlist || [], ratings: data.ratings || null, contacts: data.contacts || [], media: data.media || [], pending: data.pending || [] });
       setLoadingTickets(false);
     } catch (err) {
       setTicketsError("Impossible de contacter le serveur");
@@ -513,6 +513,22 @@ export default function Admin() {
         return;
       }
       setEventTickets((prev) => prev.filter((x) => x.id !== t.id));
+    } catch (err) {
+      setTicketsError("Impossible de contacter le serveur");
+    }
+  }
+
+  // Inscrit·e Meet5 en attente : confirmer que la personne paiera sur place
+  async function confirmOnsite(p) {
+    if (!window.confirm(`Valider la place de ${p.name}, à régler sur place (${Number(p.amount).toLocaleString("fr-FR")} €) ?`)) return;
+    try {
+      const res = await fetch("/api/manage-guests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adminSecret, action: "confirm-onsite", registrationId: p.id })
+      });
+      if (!res.ok) return setTicketsError("Validation impossible");
+      loadTickets(selectedEventId);
     } catch (err) {
       setTicketsError("Impossible de contacter le serveur");
     }
@@ -894,6 +910,26 @@ export default function Admin() {
               event={allEvents.find((e) => e.id === selectedEventId) || { id: selectedEventId }}
               onAdded={() => loadTickets(selectedEventId)}
             />
+            {eventTickets !== null && ticketExtras?.pending?.length > 0 && (
+              <div style={{ background: "rgba(255,197,43,0.18)", borderRadius: 12, padding: "10px 12px", marginBottom: 10, fontSize: 12.5 }}>
+                <strong>En attente, pas encore validés ({ticketExtras.pending.length})</strong>
+                <div style={{ color: colors.muted, fontSize: 11.5, lineHeight: 1.45, margin: "2px 0 6px" }}>
+                  Inscrits sur une autre application. Ils doivent encore s'inscrire ici et payer, ou choisir de payer sur place. Leurs places ne sont pas comptées.
+                </div>
+                {ticketExtras.pending.map((p) => (
+                  <div key={p.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "4px 0" }}>
+                    <span>{p.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => confirmOnsite(p)}
+                      style={{ background: "#fff", border: `1px solid ${colors.navy}`, color: colors.navy, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                    >
+                      Paiera sur place
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             {eventTickets === null ? (
               <button
                 onClick={() => loadTickets()}

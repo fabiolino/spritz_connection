@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Calendar, User, MapPin, Phone, MessageCircle, ChevronLeft, Check, Share2, Users, Camera, Images, ExternalLink, Tag, Square, CheckSquare, Image as ImageIcon } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { colors, fonts, categoryBand, PHOTO_FILTER } from "../lib/theme";
@@ -204,6 +204,10 @@ export default function EventDetail() {
   // Événement réglé par un lien de paiement externe : l'app calcule le montant à payer
   // (entrée + suppléments cochés) pour que le participant sache quoi régler.
   const externalPay = !!event.sumup_link && !event.is_free;
+  // Lien publié sur Meet5 (?billet=1) : soirée payante, la place se valide par l'inscription dans l'app
+  if (searchParams.get("billet") === "1" && !event.is_free && !externalPay && new Date(event.event_date) > new Date()) {
+    return <Navigate to={`/event/${id}/register`} replace />;
+  }
   // Événement à formules (ex. Aperitivo Italiano) : pas de billet d'entrée, chaque ligne est une
   // formule complète avec son prix de prévente et son prix sur place (voir src/lib/pricing.js).
   const formulaMode = isFormulaEvent(event, eventOptions);
@@ -956,7 +960,18 @@ export default function EventDetail() {
         {new Date(event.event_date) > new Date(Date.now() - 24 * 3600 * 1000) && (
           <>
             <FindTicket eventId={id} style={{ marginBottom: 10 }} />
+            {!event.is_free && !externalPay ? (
+              <button
+                type="button"
+                onClick={() => navigate(`/event/${id}/register`)}
+                style={{ width: "100%", textAlign: "left", background: colors.surface, border: `1px solid ${colors.border}`, borderRadius: 14, padding: "12px 14px", marginBottom: 18, fontFamily: "inherit", fontSize: 13, lineHeight: 1.45, color: colors.ink, cursor: "pointer" }}
+              >
+                <strong>Inscrit·e via Meet5 ou une autre application ?</strong><br />
+                Valide ta place ici : laisse tes coordonnées, puis paie en ligne ou choisis de payer sur place.
+              </button>
+            ) : (
             <ClaimExternal eventId={id} privateEvent={event.visibility === "private"} autoOpen={searchParams.get("billet") === "1"} style={{ marginBottom: 18 }} />
+            )}
           </>
         )}
 

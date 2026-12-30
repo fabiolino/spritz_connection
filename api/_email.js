@@ -12,6 +12,7 @@
 import { isFreshAutoAccount } from "./_account.js";
 import { addToSpritzList, unsubscribeUrl } from "./_brevo.js";
 import { notifyRegistration } from "./_notify.js";
+import { awaitingLinkPayment } from "./_registration.js";
 import { googleCalendarUrl, icsUrl } from "./_calendar.js";
 
 const DEFAULT_SENDER = "fabiocasilli@gmail.com";
@@ -97,11 +98,13 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
   const isFree = Number(reg.amount) === 0;
   const toPay = reg.external && !reg.paid;
+  const waiting = awaitingLinkPayment(reg); // lien externe pas encore réglé : ni code ni QR code
   const group = quantity > 1 ? ` pour ${quantity} personnes` : "";
 
   let status;
   if (isFree) status = `✅ Ton inscription${group} est confirmée.`;
-  else if (toPay) status = `📝 Ta réservation${group} est enregistrée. Il reste à régler <strong>${euro(reg.amount)}</strong> via SumUp.`;
+  else if (waiting) status = `📝 Ta place${group} n'est pas encore validée. Règle <strong>${euro(reg.amount)}</strong> avec le bouton ci-dessous : tu recevras ton billet dès que le paiement sera confirmé.`;
+  else if (toPay) status = `✅ Ta place${group} est réservée. Tu règles <strong>${euro(reg.amount)}</strong> sur place, à l'accueil.`;
   else if (Number(reg.gift_amount) >= Number(reg.amount)) status = `✅ Ton inscription${group} est confirmée, réglée avec ton bon cadeau.`;
   else status = `✅ Ton paiement de <strong>${euro(reg.amount)}</strong>${group} est confirmé.`;
 
@@ -141,7 +144,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
     </div>
   </td></tr>`;
 
-  const subject = `${toPay ? "Ta réservation" : "Ton billet"} — ${event.title} (code ${reg.ticket_code})`;
+  const subject = waiting ? `À régler pour valider ta place — ${event.title}` : `${toPay ? "Ta réservation" : "Ton billet"} — ${event.title} (code ${reg.ticket_code})`;
 
   const html = `<!DOCTYPE html>
 <html lang="fr"><body style="margin:0;padding:0;background:${CREAM};font-family:Helvetica,Arial,sans-serif;color:${INK}">
@@ -163,12 +166,12 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
   </td></tr>
   ${firstTime ? firstTimeHtml() : ""}
   <tr><td align="center" style="padding:14px 22px 6px">
-    ${qrBlockHtml(reg, toPay ? "Ta réservation — QR code à présenter à l'entrée" : "QR code à présenter à l'entrée")}
+    ${waiting ? "" : qrBlockHtml(reg, toPay ? "Ta réservation — QR code à présenter à l'entrée" : "QR code à présenter à l'entrée")}
   </td></tr>
   ${receiptHtml}
   <tr><td align="center" style="padding:16px 22px 4px">
-    ${toPay && event.sumup_link ? `<div style="margin-bottom:10px">${button(event.sumup_link, `Payer ${euro(reg.amount)} via SumUp`)}</div>` : ""}
-    ${button(ticketUrl, "Voir mon billet", !(toPay && event.sumup_link))}
+    ${waiting && event.sumup_link ? `<div style="margin-bottom:10px">${button(event.sumup_link, `Payer ${euro(reg.amount)} via SumUp`)}</div>` : ""}
+    ${button(ticketUrl, waiting ? "Voir ma réservation" : "Voir mon billet", !(waiting && event.sumup_link))}
   </td></tr>
   <tr><td style="padding:22px 22px 6px">
     <div style="background:${CREAM};border-radius:14px;padding:16px">
@@ -191,7 +194,7 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
     </div>
   </td></tr>
   <tr><td style="padding:16px 22px 22px;font-size:12px;color:${MUTED};line-height:1.5">
-    Garde cet email : il vaut billet. Le billet peut être cédé à un tiers ou reporté une seule fois, sous les conditions indiquées sur <a href="${appUrl()}/conditions" style="color:${MUTED}">notre page de conditions de réservation</a>.<br>${whatsappLineHtml()} ou réponds simplement à ce message.<br>A presto ! — Fabio, Spritz Connection
+    ${waiting ? "" : "Garde cet email : il vaut billet. "}Le billet peut être cédé à un tiers ou reporté une seule fois, sous les conditions indiquées sur <a href="${appUrl()}/conditions" style="color:${MUTED}">notre page de conditions de réservation</a>.<br>${whatsappLineHtml()} ou réponds simplement à ce message.<br>A presto ! — Fabio, Spritz Connection
     ${
       recipientEmail && !isPrivate(event)
         ? `<br><br>Tu reçois aussi nos prochaines soirées par email. <a href="${esc(unsubscribeUrl(recipientEmail))}" style="color:${MUTED}">Se désinscrire</a>`
@@ -217,12 +220,12 @@ export function buildTicketEmail({ reg, event, options, recipientName, hasAccoun
           ...(Number(reg.gift_amount) > 0 ? [`réglé par bon cadeau : ${euro(reg.gift_amount)}`] : [])
         ]
       : []),
-    `Code : ${reg.ticket_code}`,
+    waiting ? "" : `Code : ${reg.ticket_code}`,
     `Conditions de réservation : ${appUrl()}/conditions`,
     `Ajouter à mon agenda : ${googleCalendarUrl(event, { ticketUrl })}`,
     firstTime ? "C'est ta première soirée ? Bienvenue ! Présente-toi à l'accueil en arrivant : on te présentera à quelques habitués." : "",
-    toPay && event.sumup_link ? `Payer : ${event.sumup_link}` : "",
-    `Ton billet : ${ticketUrl}`,
+    waiting && event.sumup_link ? `Payer : ${event.sumup_link}` : "",
+    `${waiting ? "Ta réservation" : "Ton billet"} : ${ticketUrl}`,
     "",
     `${isPrivate(event) ? "Installe l'app pour retrouver ton billet, le chat et les photos de la soirée" : "Installe l'app pour être au courant de tous nos événements"} : ${appUrl()}`,
     newAccount && isPrivate(event) ? "Ton compte Spritz Connection est prêt, avec cette adresse email, pour retrouver tes billets. Connexion avec ton email (code à 6 chiffres, sans mot de passe). Tu peux le supprimer à tout moment depuis « Mon compte »." : "",

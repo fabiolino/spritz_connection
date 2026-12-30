@@ -3,12 +3,12 @@
 // (et son mobile) sur la fiche de la soirée. On rattache alors ces coordonnées à son inscription
 // — uniquement si une seule inscription correspond sans ambiguïté ; sinon l'équipe vérifie à la main.
 
-import { EXTERNAL_SOURCE_LABEL } from "./_external.js";
+import { EXTERNAL_SOURCE_LABEL, isPendingImport } from "./_external.js";
 import { sendRegistrationEmail, sendViaBrevo } from "./_email.js";
 import { notifyEmail } from "./_notify.js";
 import { ensureAccount } from "./_account.js";
 import { saveInvitationChoice } from "./_newsletter.js";
-import { readPhone } from "./_registration.js";
+import { addTaken, readPhone } from "./_registration.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -65,7 +65,7 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
 
   const { data: regs, error } = await supabaseAdmin
     .from("registrations")
-    .select("id, guest_name, guest_email, guest_phone, paid, amount")
+    .select("id, guest_name, guest_email, guest_phone, paid, external, source, quantity, amount")
     .eq("event_id", eventId)
     .eq("source", EXTERNAL_SOURCE_LABEL)
     .is("reservation_expired_at", null);
@@ -73,8 +73,15 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
   const waiting = (regs || []).filter((r) => !r.guest_email);
   const { reg, count } = pickCandidate(waiting, name);
 
+  // Soirée payante, avant le jour J : la place n'est validée qu'après l'inscription dans l'app
+  const pending = !!reg && isPendingImport(reg);
+  if (pending && !body.atDoor) {
+    return { status: 409, error: "Pour valider ta place, inscris-toi sur la page de la soirée : tu y choisis de payer en ligne ou sur place." };
+  }
+
   if (reg) {
     const patch = { guest_email: email };
+    if (pending) patch.external = true; // à l'accueil : la personne est là et règle sur place
     if (phone && !reg.guest_phone) patch.guest_phone = phone;
     const userId = await ensureAccount(supabaseAdmin, { email, name });
     if (userId) patch.user_id = userId;
@@ -86,6 +93,7 @@ export async function claimExternalRegistration(supabaseAdmin, body) {
       .select("id");
     if (updError) throw updError;
     if (updated && updated[0]) {
+      if (pending) await addTaken(supabaseAdmin, eventId, reg.quantity || 1);
       await saveChoice(); // avant le billet : son contenu dépend de ce choix
       const sent = await sendRegistrationEmail(supabaseAdmin, reg.id);
       return {

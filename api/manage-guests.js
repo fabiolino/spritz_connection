@@ -9,7 +9,7 @@ import { notifyRegistration } from "./_notify.js";
 import { addManyToSpritzList, unsubscribe } from "./_brevo.js";
 import { privateOnlyEmails } from "./_newsletter.js";
 import { geocodeAddress } from "./_geocode.js";
-import { ingest, listLinks, setLink, processPending } from "./_external.js";
+import { EXTERNAL_SOURCE_LABEL, isPendingImport, ingest, listLinks, setLink, processPending } from "./_external.js";
 import { notifyWaitlist, waitlistFor } from "./_waitlist.js";
 import { ratingsFor } from "./_ratings.js";
 import { clientLink } from "./_feedback.js";
@@ -302,6 +302,12 @@ export default async function handler(req, res) {
       }
       const { data: firsts } = await supabaseAdmin.rpc("sc_first_timers", { p_event: eventId });
       const firstSet = new Set((firsts || []).map((f) => f.registration_id));
+      const { data: imported } = await supabaseAdmin
+        .from("registrations")
+        .select("id, guest_name, quantity, amount, paid, external, source, created_at")
+        .eq("event_id", eventId)
+        .eq("source", EXTERNAL_SOURCE_LABEL)
+        .order("created_at", { ascending: true });
       const waitlist = await waitlistFor(supabaseAdmin, eventId);
       const ratings = await ratingsFor(supabaseAdmin, eventId);
       const contacts = await contactsFor(supabaseAdmin, eventId);
@@ -309,6 +315,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         contacts,
         media,
+        pending: (imported || []).filter(isPendingImport).map((r) => ({ id: r.id, name: r.guest_name || "—", quantity: r.quantity || 1, amount: Number(r.amount) || 0 })),
         waitlist: waitlist.map((w) => ({ id: w.id, name: w.name, phone: w.phone, email: w.email, quantity: w.quantity, notified: w.status === "notified", at: w.created_at })),
         ratings,
         tickets: (regs || []).map((r) => ({
@@ -343,6 +350,23 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    // Inscrit·e d'une autre application, en attente : l'équipe confirme que la personne paiera sur place
+    if (action === "confirm-onsite") {
+      const { registrationId } = req.body;
+      if (!registrationId) return res.status(400).json({ error: "registrationId manquant" });
+      const { data: ok, error: okError } = await supabaseAdmin
+        .from("registrations")
+        .update({ external: true })
+        .eq("id", registrationId)
+        .eq("source", EXTERNAL_SOURCE_LABEL)
+        .eq("paid", false)
+        .eq("external", false)
+        .select("id, event_id, quantity");
+      if (okError) throw okError;
+      if (ok && ok[0]) await addTaken(supabaseAdmin, ok[0].event_id, ok[0].quantity || 1);
+      return res.status(200).json({ ok: true, changed: !!(ok && ok[0]) });
+    }
+
     // Valider (ou annuler) à la main le paiement d'une réservation faite par lien externe
     if (action === "mark-paid") {
       const { registrationId } = req.body;
@@ -353,7 +377,7 @@ export default async function handler(req, res) {
         const result = await confirmExternalPayment(supabaseAdmin, registrationId);
         if (result.error) return res.status(result.status || 400).json({ error: result.error });
         if (result.changed) {
-          try { await sendRegistrationEmail(supabaseAdmin, registrationId); } catch (e) { console.error("Billet après paiement:", e); }
+          try { await sendRegistrationEmail(supabaseAdmin, registrationId, { force: !!result.viaLink }); } catch (e) { console.error("Billet après paiement:", e); }
         }
         return res.status(200).json({ ok: true, ...result });
       }

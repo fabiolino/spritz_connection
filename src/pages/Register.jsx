@@ -105,9 +105,13 @@ export default function Register() {
   const total = Math.round((entryTotal - referralDiscount + optionsTotal + (withMembership ? MEMBERSHIP_PRICE : 0)) * 100) / 100;
   const giftSplit = splitWithGift(total, gift?.value);
   const toPay = gift ? giftSplit.toPay : total;
+  // Payer sur place : prix du jour J, sans bon cadeau ni entrée offerte
+  const canPayOnsite = !event.is_free && !event.venue_managed && !gift && !applyReferralCredit && !withMembership;
+  const onsiteEntry = formulaMode ? 0 : (Number(event.price_nonmember) || Number(event.price_member) || 0) * group.quantity;
+  const onsiteToPay = Math.round((onsiteEntry + onsiteTotal) * 100) / 100;
   const option = withMembership ? "both" : "billet";
 
-  async function handlePay() {
+  async function handlePay(onSite = false) {
     if (formulaMode && people < 1) {
       setError("Choisis au moins une formule.");
       return;
@@ -122,14 +126,14 @@ export default function Register() {
     try {
       await startCheckout({
         eventId: id,
-        option,
+        option: onSite ? "sur-place" : option,
         optionQuantities: Object.fromEntries(chosenOptions.map((o) => [o.id, optionQty[o.id]])),
-        useReferralCredit: applyReferralCredit,
+        useReferralCredit: !onSite && applyReferralCredit,
         ...(gift && total > 0 ? { giftCode: gift.code } : {}),
         ...groupPayload(group, user)
       });
     } catch (err) {
-      setError(err.message || "Le paiement n'a pas pu démarrer.");
+      setError(err.message || (onSite ? "La réservation n'a pas abouti." : "Le paiement n'a pas pu démarrer."));
       setLoading(false);
     }
   }
@@ -386,7 +390,7 @@ export default function Register() {
       {error && <p style={{ color: colors.red, fontSize: 13, marginBottom: 10 }}>{error}</p>}
 
       <button
-        onClick={handlePay}
+        onClick={() => handlePay()}
         disabled={loading || seatsLeft === 0 || (formulaMode && people < 1)}
         style={{
           width: "100%",
@@ -418,6 +422,23 @@ export default function Register() {
           ? "Réserver avec mon bon cadeau"
           : `Payer ${formatEuro(toPay)} en ligne`}
       </button>
+
+      {canPayOnsite && seatsLeft !== 0 && onsiteToPay > 0 && (
+        <button
+          onClick={() => handlePay(true)}
+          disabled={loading}
+          style={{ width: "100%", background: "#fff", color: colors.navy, border: `1.5px solid ${colors.navy}`, borderRadius: 14, padding: 13, marginTop: 10, fontWeight: 700, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}
+        >
+          Je paie sur place : {formatEuro(onsiteToPay)}
+        </button>
+      )}
+      {total > 0 && (
+        <p style={{ fontSize: 12.5, color: colors.muted, lineHeight: 1.5, textAlign: "center", margin: "12px 4px 0" }}>
+          {canPayOnsite
+            ? "Ta place est validée dès que tu as payé en ligne, ou choisi de payer sur place."
+            : "Ta place est validée dès que ton paiement est confirmé."}
+        </p>
+      )}
     </div>
   );
 }

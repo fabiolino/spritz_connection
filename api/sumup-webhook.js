@@ -13,7 +13,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { sendRegistrationEmail } from "./_email.js";
 import { settleGiftCard } from "./_giftcards.js";
-import { addTaken, settleReferralOnPaid, sumupCredentials } from "./_registration.js";
+import { addTaken, replaceOnsiteBooking, settleReferralOnPaid, sumupCredentials } from "./_registration.js";
 
 const supabaseAdmin = createClient(
   process.env.VITE_SUPABASE_URL,
@@ -100,6 +100,7 @@ export default async function handler(req, res) {
     if (reg) {
       // Une inscription de groupe occupe autant de places que de personnes
       if (reg.event_id) await addTaken(supabaseAdmin, reg.event_id, reg.quantity || 1);
+      await replaceOnsiteBooking(supabaseAdmin, reg);
       await settleReferralOnPaid(supabaseAdmin, reg);
     }
 

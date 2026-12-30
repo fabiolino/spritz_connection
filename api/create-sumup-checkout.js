@@ -62,7 +62,13 @@ import {
   isFormulaEvent,
   loadEventOptions,
   pickOptions,
-  sumupCredentials
+  sumupCredentials,
+  ONSITE_OPTION,
+  awaitingLinkPayment,
+  atOnsitePrice,
+  onsiteEntryTotal,
+  hasOnsiteBooking,
+  replaceOnsiteBooking
 } from "./_registration.js";
 
 const supabaseAdmin = createClient(
@@ -106,6 +112,7 @@ async function markPaid(registrationId) {
     .select("id, event_id, quantity, user_id, used_referral_credit");
   const reg = updated && updated[0];
   if (reg && reg.event_id) await addTaken(supabaseAdmin, reg.event_id, reg.quantity || 1);
+  if (reg) await replaceOnsiteBooking(supabaseAdmin, reg);
   if (reg) await settleReferralOnPaid(supabaseAdmin, reg);
   if (reg) await sendRegistrationEmail(supabaseAdmin, reg.id);
 }
@@ -192,7 +199,8 @@ async function handleTicket(req, res) {
       payerName,
       paid: !!reg.paid,
       failed: !!reg.failed,
-      code: !reservationExpired && (reg.paid || reg.external) ? reg.ticket_code : null,
+      code: !reservationExpired && (reg.paid || reg.external) && !awaitingLinkPayment(reg) ? reg.ticket_code : null,
+      awaitingPayment: awaitingLinkPayment(reg),
       external: !!reg.external,
       expired: reservationExpired,
       expiresAt: reg.reservation_expires_at || null,
@@ -221,7 +229,7 @@ async function handleMyTickets(req, res) {
   }
   const { data: regs, error } = await supabaseAdmin
     .from("registrations")
-    .select("id, event_id, option, amount, ticket_code, created_at, paid, external, quantity")
+    .select("id, event_id, option, amount, ticket_code, created_at, paid, external, quantity, reservation_expires_at")
     .eq("user_id", user.id)
     .or("paid.eq.true,external.eq.true")
     .is("reservation_expired_at", null)
@@ -241,7 +249,7 @@ async function handleMyTickets(req, res) {
   return res.status(200).json({
     tickets: (regs || []).map((r) => ({
       id: r.id,
-      code: r.ticket_code,
+      code: awaitingLinkPayment(r) ? null : r.ticket_code,
       paid: !!r.paid,
       external: !!r.external,
       option: r.option,
@@ -389,6 +397,8 @@ async function handleCheckout(req, res) {
   }
 
   const isMembership = eventId === "membership";
+  const onSite = option === ONSITE_OPTION; // la personne paiera à l'accueil, au prix sur place
+  if (isMembership && onSite) return res.status(400).json({ error: "L'adhésion se règle en ligne." });
   const user = await getUserFromRequest(req);
 
   // Sans compte : possible pour un événement (pas pour l'adhésion), avec nom + email
@@ -439,6 +449,10 @@ async function handleCheckout(req, res) {
     giftAllowed = !event.venue_managed;
     giftEvent = event;
 
+    if (onSite && (event.is_free || event.venue_managed)) {
+      return res.status(400).json({ error: "Le paiement sur place n'est pas proposé pour cette soirée." });
+    }
+
     // Compte SumUp du lieu, s'il en a un
     if (event.venue_id) {
       const { data: venue } = await supabaseAdmin.from("venues").select("sumup_account").eq("id", event.venue_id).maybeSingle();
@@ -471,6 +485,42 @@ async function handleCheckout(req, res) {
       if (blocked) {
         return res.status(403).json({ error: "Tu ne peux pas t'inscrire à cet événement." });
       }
+    }
+
+    if (onSite) {
+      if (await hasOnsiteBooking(supabaseAdmin, { eventId, userId: user?.id, email: guest?.email })) {
+        return res.status(409).json({ error: "Tu as déjà réservé avec paiement sur place : ton billet est dans tes emails. Pour changer, écris-nous ou paie en ligne." });
+      }
+      chosenOptions = atOnsitePrice(chosenOptions, allOptions);
+      amount = roundCents((formulaMode ? 0 : onsiteEntryTotal(event, quantity)) + optionsTotal(chosenOptions));
+      if (!(amount > 0)) return res.status(400).json({ error: "Montant invalide" });
+      let onsiteReg;
+      try {
+        onsiteReg = await insertRegistration(supabaseAdmin, {
+          event_id: eventId,
+          user_id: user ? user.id : null,
+          guest_name: guest?.name || (user ? await memberName(supabaseAdmin, user, req.body) : null),
+          guest_email: guest?.email || null,
+          guest_phone: phone,
+          no_photo: !!req.body.noPhoto,
+          quantity,
+          attendee_names: readAttendeeNames(req.body.attendeeNames, quantity),
+          heard_from: readHeardFrom(req.body),
+          referrer_id: await resolveReferrer(supabaseAdmin, req.body.refCode, user?.id),
+          option: ONSITE_OPTION,
+          amount,
+          paid: false,
+          external: true
+        });
+      } catch (err) {
+        console.error("Erreur réservation sur place:", err);
+        return res.status(500).json({ error: "Erreur lors de l'inscription" });
+      }
+      await insertOptions(supabaseAdmin, onsiteReg.id, chosenOptions);
+      await optInFromRegistration(supabaseAdmin, req.body, onsiteReg);
+      await addTaken(supabaseAdmin, eventId, quantity);
+      await sendRegistrationEmail(supabaseAdmin, onsiteReg.id);
+      return res.status(200).json({ free: true, onSite: true, registrationId: onsiteReg.id });
     }
 
     amount =

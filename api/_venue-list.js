@@ -110,9 +110,9 @@ function paymentState(reg, event) {
   const pay = doorPayment(reg, event);
   if (pay.paid === 0 && pay.due === 0) return { state: "gratuit", detail: "", due: 0 };
   if (reg.paid) return { state: "paye", detail: reg.sumup_checkout_id && reg.paid_at ? `En ligne le ${frDay(reg.paid_at)}` : "Confirmé par Spritz Connection", due: 0 };
-  // Réservation faite avec un lien de paiement externe : l'app ne voit pas ce paiement.
-  if (reg.external && reg.option === "billet") return { state: "verif", detail: "Paiement par lien, pas encore confirmé", due: 0 };
-  return { state: "payer", detail: "Sur place", due: pay.due };
+  // Réservation par lien de paiement externe : validée seulement quand le paiement est confirmé.
+  if (reg.external && reg.option === "billet") return { state: "attente", detail: "Paiement pas encore confirmé", due: 0 };
+  return { state: "payer", detail: "", due: pay.due };
 }
 
 const phoneKey = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : null; };
@@ -128,6 +128,9 @@ function samePerson(a, b) {
 // appli (le billet, donc confirmation_sent_at, part au moment où elle laisse son email).
 const givenAt = (r) => (r.external_ref ? (r.confirmation_sent_at ? new Date(r.confirmation_sent_at).getTime() : 0) : new Date(r.created_at).getTime());
 
+// La ligne la plus sûre est gardée : payée, puis sur place, puis en attente.
+const RANK = { paye: 2, payer: 1, gratuit: 1, attente: 0 };
+
 function toPeople(regs, event, profiles, emailSince) {
   const all = regs.map((r) => ({
     name: r.guest_name || profiles[r.user_id]?.name || "Sans nom",
@@ -140,7 +143,7 @@ function toPeople(regs, event, profiles, emailSince) {
   }));
   return all.map(({ mail, announced, ...p }, i) => {
     // Seule une ligne NON payée peut être un doublon : deux achats payés comptent tous les deux.
-    const duplicate = p.state !== "paye" && all.some((o, j) => j !== i && (o.state === "paye" || j < i) && samePerson(all[i], o));
+    const duplicate = p.state !== "paye" && all.some((o, j) => j !== i && (RANK[o.state] > RANK[p.state] || (RANK[o.state] === RANK[p.state] && j < i)) && samePerson(all[i], o));
     return {
       ...p,
       email: announced ? mail : null,
@@ -152,14 +155,16 @@ function toPeople(regs, event, profiles, emailSince) {
 
 function totalsOf(people) {
   const places = (list) => list.reduce((n, p) => n + p.places, 0);
-  const counted = people.filter((p) => !p.duplicate);
+  const kept = people.filter((p) => !p.duplicate);
+  // Une inscription en attente de paiement n'est pas confirmée : elle ne compte pas parmi les attendus.
+  const counted = kept.filter((p) => p.state !== "attente");
   const toPay = counted.filter((p) => p.state === "payer");
   return {
     expected: places(counted),
     paid: places(counted.filter((p) => p.state === "paye")),
     due: Math.round(toPay.reduce((n, p) => n + p.due, 0) * 100) / 100,
     duePeople: places(toPay),
-    toCheck: people.filter((p) => p.state === "verif").length
+    pending: places(kept.filter((p) => p.state === "attente"))
   };
 }
 

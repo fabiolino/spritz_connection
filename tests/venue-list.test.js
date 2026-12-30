@@ -163,16 +163,17 @@ test("états de paiement", async () => {
     reg({ guest_name: "Fanny", amount: 0 })
   ]);
   assert.deepEqual(e.people.map((p) => [p.name, p.state, p.due]), [
-    ["Agathe", "paye", 0], ["Bruno", "paye", 0], ["Camille", "payer", 20], ["Elio", "verif", 0], ["Fanny", "gratuit", 0]
+    ["Agathe", "paye", 0], ["Bruno", "paye", 0], ["Camille", "payer", 20], ["Elio", "attente", 0], ["Fanny", "gratuit", 0]
   ]);
   assert.equal(e.people[0].detail, "En ligne le 4 janvier");
   assert.equal(e.people[1].detail, "Confirmé par Spritz Connection");
-  assert.deepEqual(e.totals, { expected: 6, paid: 3, due: 20, duePeople: 1, toCheck: 1 });
+  assert.deepEqual(e.totals, { expected: 5, paid: 3, due: 20, duePeople: 1, pending: 1 });
 });
 
-test("une réservation par lien reste à vérifier même rattachée à Meet5", async () => {
+test("une réservation par lien reste en attente même rattachée à Meet5", async () => {
   const e = await listOf([reg({ guest_name: "Elio", option: "billet", external_ref: "meet5:1:elio" })]);
-  assert.equal(e.people[0].state, "verif");
+  assert.equal(e.people[0].state, "attente");
+  assert.deepEqual(e.totals, { expected: 0, paid: 0, due: 0, duePeople: 0, pending: 1 });
 });
 
 test("une personne inscrite deux fois est signalée et comptée une seule fois", async () => {
@@ -181,7 +182,14 @@ test("une personne inscrite deux fois est signalée et comptée une seule fois",
     reg({ guest_name: "gaelle perrin", guest_phone: "+33600000720", paid: true, option: "billet", sumup_checkout_id: "c", paid_at: "2027-01-08T10:00:00Z" })
   ]);
   assert.deepEqual(e.people.map((p) => [p.state, p.duplicate]), [["verif", true], ["paye", false]]);
-  assert.deepEqual(e.totals, { expected: 1, paid: 1, due: 0, duePeople: 0, toCheck: 1 });
+  assert.deepEqual(e.totals, { expected: 1, paid: 1, due: 0, duePeople: 0, pending: 0 });
+});
+
+test("une personne en attente puis inscrite sur place compte une fois, sur place", async () => {
+  const same = { guest_name: "Marie Roy", guest_phone: "0600000001" };
+  const e = await listOf([reg({ ...same, option: "billet" }), reg({ ...same, amount: 20 })]);
+  assert.deepEqual(e.people.map((p) => [p.state, p.duplicate]), [["verif", true], ["payer", false]]);
+  assert.deepEqual(e.totals, { expected: 1, paid: 0, due: 20, duePeople: 1, pending: 0 });
 });
 
 test("deux prénoms identiques de Meet5 restent deux personnes", async () => {

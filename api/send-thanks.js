@@ -23,10 +23,10 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { buildThanksEmail, buildReminderEmail, buildDayOfEmail, buildAccountInviteEmail, sendViaBrevo } from "./_email.js";
-import { giftOffers, upcomingEvenings } from "./_thanksContent.js";
 import { thanksDue } from "./_thanksTime.js";
 import { notifyWaitlist } from "./_waitlist.js";
 import { addToSpritzList, unsubscribeUrl } from "./_brevo.js";
+import { giftOffers, upcomingEvenings } from "./_thanksContent.js";
 
 const supabaseAdmin = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 

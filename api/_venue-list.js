@@ -106,7 +106,7 @@ export async function closeVenueSession(db, body) {
 // ---------- Liste ----------
 const frDay = (at) => new Date(at).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long" });
 
-function paymentState(reg, event) {
+export function paymentState(reg, event) {
   const pay = doorPayment(reg, event);
   if (pay.paid === 0 && pay.due === 0) return { state: "gratuit", detail: "", due: 0 };
   if (reg.paid) return { state: "paye", detail: reg.sumup_checkout_id && reg.paid_at ? `En ligne le ${frDay(reg.paid_at)}` : "Confirmé par Spritz Connection", due: 0 };
@@ -118,7 +118,7 @@ function paymentState(reg, event) {
 const phoneKey = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : null; };
 
 // Même nom ET même mobile ou email. Deux prénoms identiques sans coordonnées restent deux personnes.
-function samePerson(a, b) {
+export function samePerson(a, b) {
   if (!nameMatches(a.name, b.name)) return false;
   const phone = phoneKey(a.phone);
   return (!!phone && phone === phoneKey(b.phone)) || (!!a.mail && a.mail === b.mail);

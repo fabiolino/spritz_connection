@@ -53,6 +53,12 @@ export function doorPayment(reg, event) {
   };
 }
 
+// Personnes arrivées sur une inscription : tout le groupe, sauf si l'accueil a précisé un nombre
+export function arrivedOf(reg) {
+  const places = reg.quantity || 1;
+  return reg.checked_in_at ? Math.min(reg.arrived_count || places, places) : 0;
+}
+
 async function venueFromToken(supabaseAdmin, token) {
   const tok = String(token || "").trim();
   if (!/^[0-9a-f]{16,64}$/.test(tok)) return null;
@@ -60,7 +66,7 @@ async function venueFromToken(supabaseAdmin, token) {
   return data || null;
 }
 
-// body : { token, scanned? | (eventId? + code), via?: "liste", undo? }
+// body : { token, scanned? | (eventId? + code), via?: "liste", undo?, arrived?: n (groupe incomplet, après l'entrée) }
 export async function venueCheckin(supabaseAdmin, body) {
   const venue = await venueFromToken(supabaseAdmin, body.token);
   if (!venue) return { status: 404, error: "Lien de l'espace lieu invalide" };
@@ -116,8 +122,22 @@ export async function venueCheckin(supabaseAdmin, body) {
 
   // Annulation d'une validation faite par erreur
   if (body.undo) {
-    await supabaseAdmin.from("registrations").update({ checked_in_at: null, checked_in_method: null }).eq("id", reg.id);
+    await supabaseAdmin.from("registrations").update({ checked_in_at: null, checked_in_method: null, arrived_count: null }).eq("id", reg.id);
     return { status: 200, result: "undone", person, event: ev };
+  }
+
+  // Groupe incomplet : l'accueil précise combien de personnes sont là, une fois le billet validé
+  if (body.arrived !== undefined) {
+    const n = body.arrived;
+    if (!Number.isInteger(n) || n < 1 || n > person.quantity) return { status: 400, result: "error", message: "Nombre de personnes invalide" };
+    const { data: counted } = await supabaseAdmin
+      .from("registrations")
+      .update({ arrived_count: n === person.quantity ? null : n })
+      .eq("id", reg.id)
+      .not("checked_in_at", "is", null)
+      .select("id");
+    if (!counted?.length) return { status: 200, result: "error", message: "Validez d'abord l'entrée de ce billet" };
+    return { status: 200, result: "counted", person, event: ev, arrived: n };
   }
 
   // Une seule entrée par billet : la mise à jour ne passe que si le billet n'a jamais été validé
@@ -130,6 +150,6 @@ export async function venueCheckin(supabaseAdmin, body) {
     .select("checked_in_at");
   if (updated && updated.length) return { status: 200, result: "ok", person, event: ev, checkedInAt: updated[0].checked_in_at };
 
-  const { data: again } = await supabaseAdmin.from("registrations").select("checked_in_at").eq("id", reg.id).maybeSingle();
-  return { status: 200, result: "already", person, event: ev, checkedInAt: again?.checked_in_at || reg.checked_in_at };
+  const { data: again } = await supabaseAdmin.from("registrations").select("checked_in_at, arrived_count").eq("id", reg.id).maybeSingle();
+  return { status: 200, result: "already", person, event: ev, checkedInAt: again?.checked_in_at || reg.checked_in_at, arrived: again?.arrived_count || person.quantity };
 }

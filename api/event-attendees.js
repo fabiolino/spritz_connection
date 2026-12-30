@@ -27,7 +27,7 @@ import { clientSpace, saveClientFeedback } from "./_feedback.js";
 import { announceNewEvents, remindUpcomingEvents } from "./_announce.js";
 import { contactEventInfo, eventPhotos, saveEventContact, mediaUploadUrl, mediaRegister } from "./_contacts.js";
 import { VENUE_LIST_ACTIONS } from "./_venue-list.js";
-import { qrPng, isUuid, venueCheckin, doorPayment } from "./_checkin.js";
+import { qrPng, isUuid, venueCheckin, doorPayment, arrivedOf } from "./_checkin.js";
 
 const supabaseAdmin = createClient(
   process.env.VITE_SUPABASE_URL,
@@ -342,7 +342,7 @@ export default async function handler(req, res) {
       for (const ev of events || []) {
         const { data: regs } = await supabaseAdmin
           .from("registrations")
-          .select("id, user_id, guest_name, guest_phone, quantity, attendee_names, amount, paid, external, created_at, ticket_code, checked_in_at, source, reservation_expires_at, formula_id")
+          .select("id, user_id, guest_name, guest_phone, quantity, attendee_names, amount, paid, external, created_at, ticket_code, checked_in_at, arrived_count, source, reservation_expires_at, formula_id")
           .eq("event_id", ev.id)
           .is("reservation_expired_at", null)
           .or("paid.eq.true,external.eq.true")
@@ -378,7 +378,8 @@ export default async function handler(req, res) {
             at: r.created_at,
             code: r.ticket_code,
             source: r.source && r.source !== "app" ? r.source : null,
-            checkedInAt: r.checked_in_at || null
+            checkedInAt: r.checked_in_at || null,
+            arrived: arrivedOf(r)
           };
         });
         out.push({
@@ -389,7 +390,7 @@ export default async function handler(req, res) {
           venueManaged: !!ev.venue_managed,
           places: participants.reduce((n, p) => n + p.quantity, 0),
           newcomers: participants.filter((p) => p.firstTime).length,
-          arrived: participants.filter((p) => p.checkedInAt).reduce((n, p) => n + p.quantity, 0),
+          arrived: participants.reduce((n, p) => n + p.arrived, 0),
           paid: participants.reduce((n, p) => n + p.paid, 0),
           due: participants.reduce((n, p) => n + p.due, 0),
           participants

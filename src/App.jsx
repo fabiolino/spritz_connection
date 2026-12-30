@@ -23,6 +23,7 @@ import Account from "./pages/Account.jsx";
 import Friends from "./pages/Friends.jsx";
 import Venues from "./pages/Venues.jsx";
 import Community from "./pages/Community.jsx";
+import Arrival from "./pages/Arrival.jsx";
 import Help from "./pages/Help.jsx";
 import Ticket from "./pages/Ticket.jsx";
 import MyTickets from "./pages/MyTickets.jsx";
@@ -70,7 +71,7 @@ function PageSpace() {
 function Frame({ children }) {
   const { pathname } = useLocation();
   const desktop = useIsDesktop();
-  const wide = (desktop && pathname === "/admin") || /\/qr-table$/.test(pathname);
+  const wide = (desktop && pathname === "/admin") || /\/qr-(table|entree)$/.test(pathname);
   return (
     <div
       style={{
@@ -102,6 +103,8 @@ export default function App() {
           <Route path="/event/:id/chat" element={<Chat />} />
           <Route path="/event/:id/affichette" element={<EventPoster />} />
           <Route path="/event/:id/qr-table" element={<TableCard />} />
+          <Route path="/event/:id/qr-entree" element={<TableCard door />} />
+          <Route path="/arrivee/:id" element={<Arrival />} />
           <Route path="/photos/:id" element={<EventPhotos />} />
           <Route path="/bienvenue/:id" element={<TableJoin />} />
           <Route path="/app" element={<InstallApp />} />

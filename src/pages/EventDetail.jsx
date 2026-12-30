@@ -956,7 +956,7 @@ export default function EventDetail() {
         {new Date(event.event_date) > new Date(Date.now() - 24 * 3600 * 1000) && (
           <>
             <FindTicket eventId={id} style={{ marginBottom: 10 }} />
-            <ClaimExternal eventId={id} autoOpen={searchParams.get("billet") === "1"} style={{ marginBottom: 18 }} />
+            <ClaimExternal eventId={id} privateEvent={event.visibility === "private"} autoOpen={searchParams.get("billet") === "1"} style={{ marginBottom: 18 }} />
           </>
         )}
 

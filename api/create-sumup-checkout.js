@@ -36,6 +36,7 @@ import { optInFromRegistration } from "./_newsletter.js";
 import { reservationExpiresAt, isReservationExpired } from "./_reservation-expiry.js";
 import { claimExternalRegistration } from "./_claim-external.js";
 import { deleteAccount } from "./_account.js";
+import { memberName } from "./_my-contact.js";
 import { randomUUID } from "node:crypto";
 import { splitWithGift } from "../src/lib/giftCatalog.js";
 import { buyGiftCard, readGiftCard, checkGiftCode, findGiftCard, giftProblem, giftEventProblem, holdGiftCard, CHECKOUT_MINUTES } from "./_giftcards.js";
@@ -351,7 +352,7 @@ async function handleExternalReservation(req, res) {
     reg = await insertRegistration(supabaseAdmin, {
       event_id: eventId,
       user_id: user ? user.id : null,
-      guest_name: guest?.name || null,
+      guest_name: guest?.name || (user ? await memberName(supabaseAdmin, user, req.body) : null),
       guest_email: guest?.email || null,
       guest_phone: phone,
       no_photo: !!req.body.noPhoto,
@@ -513,6 +514,7 @@ async function handleCheckout(req, res) {
       freeReg = await insertRegistration(supabaseAdmin, {
         event_id: eventId,
         user_id: user.id,
+        guest_name: await memberName(supabaseAdmin, user, req.body),
         guest_phone: phone,
         no_photo: !!req.body.noPhoto,
         quantity,
@@ -580,7 +582,7 @@ async function handleCheckout(req, res) {
       ...giftFields,
       event_id: isMembership ? null : eventId,
       user_id: user ? user.id : null,
-      guest_name: guest?.name || null,
+      guest_name: guest?.name || (user ? await memberName(supabaseAdmin, user, req.body) : null),
       guest_email: guest?.email || null,
       guest_phone: phone,
       no_photo: !!req.body.noPhoto,
@@ -681,7 +683,7 @@ export default async function handler(req, res) {
     if (action === "claim-external") {
       const result = await claimExternalRegistration(supabaseAdmin, req.body || {});
       if (result.error) return res.status(result.status || 400).json({ error: result.error });
-      return res.status(200).json({ ok: true, matched: result.matched, message: result.message });
+      return res.status(200).json({ ok: true, matched: result.matched, due: result.due || 0, message: result.message });
     }
     return await handleCheckout(req, res);
   } catch (err) {

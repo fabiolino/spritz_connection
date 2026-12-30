@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
 
 const CONTACT = "fabio@spritzconnection.fr";
-const UPDATED = "22 octobre 2026";
+const UPDATED = "30 décembre 2026";
 
 // Politique de confidentialité (exigée par Google Play) — page publique /confidentialite
 const SECTIONS = [
@@ -34,16 +34,17 @@ const SECTIONS = [
     id: "usages",
     title: "3. À quoi elles servent",
     list: [
-      "Gérer ton compte, tes réservations, tes billets et l'entrée aux soirées. Quand tu t'inscris à une soirée avec ton email, un compte Spritz Connection est créé automatiquement avec cette adresse, pour te faire connaître toute la programmation de nos soirées tout au long de l'année et retrouver tes billets. Tu peux te désinscrire de nos informations en un clic et supprimer ce compte à tout moment.",
+      "Gérer ton compte, tes réservations, tes billets et l'entrée aux soirées. Quand tu t'inscris à une soirée avec ton email, un compte Spritz Connection est créé automatiquement avec cette adresse, pour retrouver tes billets. Tu peux le supprimer à tout moment.",
       "T'envoyer les emails liés à tes réservations : confirmation, rappels, changement, liste d'attente, remerciement.",
+      "T'inviter à nos prochaines soirées, par email et, seulement si tu l'as accepté, par SMS ou WhatsApp. On te pose la question à l'inscription et ta réponse est enregistrée avec sa date. Pour arrêter : lien dans chaque email, ou « STOP » en réponse à un message.",
       "Si tu t'es inscrit·e à la newsletter : t'informer des nouvelles soirées et des nouveautés de l'app (désinscription en un clic dans chaque email).",
       "Si tu es invité·e à une soirée privée : ton email sert à cette soirée (billet, rappels, photos). Tu ne reçois nos prochaines soirées que si tu coches la case prévue, et cet accord est enregistré avec sa date.",
-      "Si tu nous as laissé ton email via le QR code des tables ou la page des photos d'une soirée : t'envoyer les photos, le message de remerciement et les invitations aux prochaines soirées (désinscription en un clic dans chaque email).",
+      "Si tu nous as laissé ton email via le QR code des tables ou la page des photos d'une soirée, et que tu as accepté nos messages : t'envoyer les photos, le message de remerciement et les invitations aux prochaines soirées (désinscription en un clic dans chaque email).",
       "Si tu achètes un bon cadeau : te l'envoyer par email et permettre son utilisation (ton nom, ton email, le prénom du bénéficiaire et ton message, si tu les indiques). Ton prénom et ton message sont visibles sur le bon.",
-      "Transmettre au lieu qui accueille la soirée la liste des participants (prénom, nom, nombre de places) pour préparer l'accueil.",
+      "Transmettre au lieu qui accueille la soirée la liste des participants (prénom, nom, nombre de places, mobile, email, payé ou non), y compris les accompagnants qui laissent leurs coordonnées à l'arrivée, pour préparer l'accueil et te joindre au sujet de cette soirée.",
       "Améliorer nos soirées grâce à tes notes et commentaires."
     ],
-    after: "Base légale : l'exécution de ta réservation, ton consentement (newsletter, notifications, localisation) et notre intérêt légitime à améliorer le service."
+    after: "Base légale : l'exécution de ta réservation, ton consentement (invitations, newsletter, notifications, localisation) et notre intérêt légitime à améliorer le service."
   },
   {
     id: "partage",
@@ -56,7 +57,7 @@ const SECTIONS = [
       "Vercel (hébergement de l'application) ;",
       "SumUp (paiement en ligne) ;",
       "Brevo (envoi des emails, société française) ;",
-      "les lieux partenaires qui accueillent la soirée à laquelle tu es inscrit·e (liste des participants uniquement)."
+      "les lieux partenaires qui accueillent la soirée à laquelle tu es inscrit·e (liste des participants avec leurs coordonnées et l'état du paiement, pour cette soirée uniquement)."
     ]
   },
   {

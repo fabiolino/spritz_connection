@@ -7,8 +7,7 @@ export const APERO = {
   venueName: "La Latteria",
   address: "151, rue du Faubourg Poissonnière, 75009 Paris",
   price: 25,
-  // À confirmer par Claudio avant l'ouverture : horaires et contenu, repris de nos soirées
-  hours: "de 19 h à 23 h",
+  hours: "à partir de 19 h 30",
   content: "Buffet à volonté et un verre au choix (vin, prosecco, bière ou soda)",
   when: "le jeudi ou le vendredi de ton choix",
   maxPeople: 10

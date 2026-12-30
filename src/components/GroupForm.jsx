@@ -1,3 +1,4 @@
+import { VENUE_NOTICE } from "../lib/venueNotice";
 import React, { useEffect } from "react";
 import { Minus, Plus, Users, UserRound } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
@@ -196,6 +197,7 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
               <UserRound size={14} color={colors.orange} /> {group.firstName} {group.lastName}
             </div>
             <div style={{ color: colors.muted, fontSize: 12.5, overflowWrap: "anywhere" }}>{group.guestPhone} · {user.email}</div>
+            <div style={{ color: colors.muted, fontSize: 11, lineHeight: 1.4, marginTop: 4 }}>{VENUE_NOTICE}</div>
           </div>
           <button
             type="button"
@@ -243,7 +245,7 @@ export default function GroupForm({ group, onChange, user, seatsLeft, requireEma
           )}
           <p style={{ fontSize: 11, color: colors.muted, margin: "-2px 2px 0", lineHeight: 1.4 }}>
             {user ? "" : "Par email : ton billet et les infos de la soirée. Un compte est créé avec cette adresse pour retrouver tes billets ; tu peux le supprimer à tout moment. "}
-            Ton mobile est transmis au lieu, pour te joindre si besoin le jour J.
+            {VENUE_NOTICE}
           </p>
         </div>
       )}

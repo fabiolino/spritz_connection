@@ -79,7 +79,7 @@ export default async function handler(req, res) {
         tag: "remerciement",
         build: (event, person) => {
           const others = nextEvents.filter((e) => e.id !== event.id);
-          const sameType = others.find((e) => (event.category && e.category === event.category) || e.title === event.title) || null;
+          const sameType = others.find((e) => (event.category && e.category === event.category) || e.title === event.title) || others[0] || null; // sinon la toute prochaine soirée (Réveillon)
           return buildThanksEmail({
             event,
             recipientName: person.name,

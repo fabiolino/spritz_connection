@@ -538,6 +538,12 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
       ${button(GOOGLE_REVIEW_URL, "Laisser un avis Google")}
     </div>
   </td></tr>
+  ${nextSameType
+    ? inviteFriendsHtml(nextSameType, refCode, {
+        title: "🧡 Tu as passé une bonne soirée ? Parles-en à tes amis !",
+        intro: `La prochaine, c'est <strong>${esc(nextSameType.title)}</strong> — ${esc(parisDate(nextSameType.event_date))}${nextSameType.address ? `<br>📍 ${esc(nextSameType.address)}` : ""}. Viens avec eux !`
+      }) + `<tr><td align="center" style="padding:10px 22px 0">${button(`${appUrl()}/event/${nextSameType.id}`, "Réserver ma place", false)}</td></tr>`
+    : isPrivate(event) ? "" : `<tr><td style="padding:16px 22px 0;font-size:15px;line-height:1.6"><strong>🧡 Tu as passé une bonne soirée ?</strong> Parles-en à tes amis et venez ensemble la prochaine fois !</td></tr>`}
   <tr><td style="padding:14px 22px 0">
     <div style="background:${CREAM};border-radius:14px;padding:16px;text-align:center">
       <div style="font-size:16px;font-weight:700;margin-bottom:6px">📸 Dépose tes photos et vidéos de la soirée</div>
@@ -553,12 +559,6 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
       ${button(INSTAGRAM_URL, "Suivre @spritz_connection", false)}
     </div>
   </td></tr>
-  ${nextSameType
-    ? inviteFriendsHtml(nextSameType, refCode, {
-        title: "🧡 Tu as passé une bonne soirée ? Parles-en à tes amis !",
-        intro: `La prochaine, c'est <strong>${esc(nextSameType.title)}</strong> — ${esc(parisDate(nextSameType.event_date))}${nextSameType.address ? `<br>📍 ${esc(nextSameType.address)}` : ""}. Viens avec eux !`
-      }) + `<tr><td align="center" style="padding:10px 22px 0">${button(`${appUrl()}/event/${nextSameType.id}`, "Réserver ma place", false)}</td></tr>`
-    : isPrivate(event) ? "" : `<tr><td style="padding:16px 22px 0;font-size:15px;line-height:1.6"><strong>🧡 Tu as passé une bonne soirée ?</strong> Parles-en à tes amis et venez ensemble la prochaine fois !</td></tr>`}
   ${nextEventsHtml(nextEvents)}
   <tr><td style="padding:18px 22px 6px">
     <div style="background:${CREAM};border-radius:14px;padding:16px">

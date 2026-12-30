@@ -19,6 +19,7 @@ const ORANGE = "#F05A19"; // charte 30/09 : navy / orange / jaune sur crème
 const INK = "#062B49";
 const MUTED = "#5C6B7A";
 const CREAM = "#FFFAF0";
+const PANEL = "#F4F4F4"; // gris neutre du mail de remerciement (pas de fond crème)
 
 // WhatsApp Business de Spritz Connection (contact direct)
 export const WHATSAPP_URL = "https://wa.me/33685563062";
@@ -385,7 +386,7 @@ export async function sendRegistrationEmail(supabaseAdmin, registrationId, { for
 }
 
 // Bloc « Prochaines soirées » (2 événements publics à venir)
-function nextEventsHtml(nextEvents) {
+function nextEventsHtml(nextEvents, title = "🍹 Les prochaines soirées") {
   if (!nextEvents || nextEvents.length === 0) return "";
   const items = nextEvents
     .map(
@@ -397,7 +398,7 @@ function nextEventsHtml(nextEvents) {
     )
     .join("");
   return `<tr><td style="padding:14px 22px 0">
-    <div style="font-size:16px;font-weight:700;margin-bottom:6px">🍹 Les prochaines soirées</div>
+    <div style="font-size:16px;font-weight:700;margin-bottom:6px">${title}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
   </td></tr>`;
 }
@@ -407,6 +408,29 @@ function nextEventsText(nextEvents) {
   return ["Les prochaines soirées :", ...nextEvents.map((e) => `- ${e.title} — ${parisDate(e.event_date)} : ${appUrl()}/event/${e.id}`)].join("\n");
 }
 
+
+// Ce qu'on peut offrir (bons cadeaux, puis Sospeso et apéro une fois ouverts)
+function offersHtml(offers) {
+  if (!offers || offers.length === 0) return "";
+  const items = offers
+    .map(
+      (o) => `<tr><td style="padding:8px 0;border-top:1px solid #E5E5E5">
+        <div style="font-size:15px;font-weight:700">${esc(o.title)}</div>
+        <div style="font-size:14px;line-height:1.5">${esc(o.text)}</div>
+        <div style="margin-top:6px"><a href="${esc(appUrl() + o.path)}" style="color:${ORANGE};font-weight:700;font-size:13px;text-decoration:none">${esc(o.label)} →</a></div>
+      </td></tr>`
+    )
+    .join("");
+  return `<tr><td style="padding:18px 22px 0">
+    <div style="font-size:16px;font-weight:700;margin-bottom:6px">🎁 Envie d'offrir une soirée ?</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
+  </td></tr>`;
+}
+
+function offersText(offers) {
+  if (!offers || offers.length === 0) return "";
+  return ["Envie d'offrir une soirée ?", ...offers.map((o) => `- ${o.title} : ${o.text} ${appUrl()}${o.path}`)].join("\n");
+}
 
 // Bloc « Invite tes amis » : bouton WhatsApp avec message pré-rempli + lien de l'événement.
 // refCode = code Spritz Crew du membre : les inscriptions de ses amis lui sont attribuées.
@@ -418,11 +442,11 @@ function shareMessage(event, url) {
   return `Ciao ! 🍹 Je vais à « ${event.title} » — ${parisDate(event.event_date)}. Viens avec moi ! Infos et inscription : ${url}`;
 }
 
-function inviteFriendsHtml(event, refCode, { title, intro }) {
+function inviteFriendsHtml(event, refCode, { title, intro, background = "#FFF6D6" }) {
   const url = eventShareUrl(event, refCode);
   const wa = `https://wa.me/?text=${encodeURIComponent(shareMessage(event, url))}`;
   return `<tr><td style="padding:16px 22px 0">
-    <div style="background:#FFF6D6;border-radius:14px;padding:16px;text-align:center">
+    <div style="background:${background};border-radius:14px;padding:16px;text-align:center">
       <div style="font-size:16px;font-weight:700;margin-bottom:6px">${title}</div>
       <div style="font-size:14px;line-height:1.55;margin-bottom:12px">${intro}</div>
       ${button(wa, "💬 Inviter mes amis sur WhatsApp")}
@@ -509,17 +533,18 @@ function ratingStarsHtml(registrationId) {
   return `<div style="font-size:15px;font-weight:700;margin-bottom:8px">Comment était la soirée ?</div><div>${stars}</div><div style="font-size:12px;color:${MUTED};margin-top:6px">Touche une étoile : 1 = bof, 5 = génial</div>`;
 }
 
-export function buildThanksEmail({ event, recipientName, hasAccount, recipientEmail, nextEvents, nextSameType, registrationId, refCode, photoCount = 0, fromContact = false }) {
+export function buildThanksEmail({ event, recipientName, hasAccount, recipientEmail, nextEvents, nextSameType, offers = [], registrationId, refCode, photoCount = 0, fromContact = false }) {
   if (isPrivate(event)) {
     nextEvents = [];
     nextSameType = null;
+    offers = [];
   }
   const photosUrl = `${appUrl()}/photos/${event.id}`;
   const firstName = String(recipientName || "").trim().split(/\s+/)[0] || "";
   const subject = `Merci d'être venu·e — ${event.title}`;
   const html = `<!DOCTYPE html>
-<html lang="fr"><body style="margin:0;padding:0;background:${CREAM};font-family:Helvetica,Arial,sans-serif;color:${INK}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM};padding:24px 12px">
+<html lang="fr"><body style="margin:0;padding:0;background:${PANEL};font-family:Helvetica,Arial,sans-serif;color:${INK}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PANEL};padding:24px 12px">
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
   <tr><td style="background:${INK};color:#ffffff;padding:18px 22px;border-bottom:5px solid ${ORANGE}">
@@ -529,7 +554,7 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
   <tr><td style="padding:20px 22px 6px;font-size:15px;line-height:1.6">
     <p style="margin:0 0 12px">Ciao${firstName ? " " + esc(firstName) : ""} !</p>
     <p style="margin:0 0 12px">Merci d'avoir partagé <strong>${esc(event.title)}</strong> avec nous. On espère que tu as passé un super moment et que tu as fait de belles rencontres.</p>
-    <p style="margin:0">Deux petites choses tant que c'est encore tout chaud 👇</p>
+    <p style="margin:0">Quelques petites choses tant que c'est encore tout chaud 👇</p>
   </td></tr>
   <tr><td style="padding:14px 22px 0">
     <div style="border:2px solid ${ORANGE};border-radius:14px;padding:16px;text-align:center">
@@ -538,8 +563,18 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
       ${button(GOOGLE_REVIEW_URL, "Laisser un avis Google")}
     </div>
   </td></tr>
+  ${nextSameType
+    ? inviteFriendsHtml(nextSameType, refCode, {
+        background: PANEL,
+        title: "🧡 Tu as passé une bonne soirée ? Parles-en à tes amis !",
+        intro: `La prochaine, c'est <strong>${esc(nextSameType.title)}</strong> — ${esc(parisDate(nextSameType.event_date))}${nextSameType.address ? `<br>📍 ${esc(nextSameType.address)}` : ""}. Viens avec eux !`
+      }) + `<tr><td align="center" style="padding:10px 22px 0">${button(`${appUrl()}/event/${nextSameType.id}`, "Réserver ma place", false)}</td></tr>`
+    : isPrivate(event) ? "" : `<tr><td style="padding:16px 22px 0;font-size:15px;line-height:1.6"><strong>🧡 Tu as passé une bonne soirée ?</strong> Parles-en à tes amis et venez ensemble la prochaine fois !</td></tr>`}
+  ${nextEventsHtml(nextEvents, "🍹 Et aussi, dans les 30 prochains jours")}
+  ${isPrivate(event) ? "" : `<tr><td align="center" style="padding:12px 22px 0">${button(`${appUrl()}/`, "Voir toutes les soirées dans l'app", false)}</td></tr>`}
+  ${offersHtml(offers)}
   <tr><td style="padding:14px 22px 0">
-    <div style="background:${CREAM};border-radius:14px;padding:16px;text-align:center">
+    <div style="background:${PANEL};border-radius:14px;padding:16px;text-align:center">
       <div style="font-size:16px;font-weight:700;margin-bottom:6px">📸 Dépose tes photos et vidéos de la soirée</div>
       <div style="font-size:14px;line-height:1.55;margin-bottom:12px">${photoCount > 0 ? `Déjà ${photoCount} souvenir${photoCount > 1 ? "s" : ""} en ligne : retrouve-toi dessus et ajoute les tiens.` : "Tu as pris des photos ou des vidéos ? Partage-les avec tout le groupe, en quelques secondes."}</div>
       ${button(photosUrl, "Voir et déposer mes photos", false)}
@@ -553,15 +588,8 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
       ${button(INSTAGRAM_URL, "Suivre @spritz_connection", false)}
     </div>
   </td></tr>
-  ${nextSameType
-    ? inviteFriendsHtml(nextSameType, refCode, {
-        title: "🧡 Tu as passé une bonne soirée ? Parles-en à tes amis !",
-        intro: `La prochaine, c'est <strong>${esc(nextSameType.title)}</strong> — ${esc(parisDate(nextSameType.event_date))}${nextSameType.address ? `<br>📍 ${esc(nextSameType.address)}` : ""}. Viens avec eux !`
-      }) + `<tr><td align="center" style="padding:10px 22px 0">${button(`${appUrl()}/event/${nextSameType.id}`, "Réserver ma place", false)}</td></tr>`
-    : isPrivate(event) ? "" : `<tr><td style="padding:16px 22px 0;font-size:15px;line-height:1.6"><strong>🧡 Tu as passé une bonne soirée ?</strong> Parles-en à tes amis et venez ensemble la prochaine fois !</td></tr>`}
-  ${nextEventsHtml(nextEvents)}
   <tr><td style="padding:18px 22px 6px">
-    <div style="background:${CREAM};border-radius:14px;padding:16px">
+    <div style="background:${PANEL};border-radius:14px;padding:16px">
       <div style="font-size:16px;font-weight:700;margin-bottom:6px">📲 ${isPrivate(event) ? "La soirée continue dans l'app" : "Ne rate aucune soirée"}</div>
       <div style="font-size:14px;line-height:1.55">
         ${isPrivate(event) ? "Installe l'app Spritz Connection pour retrouver les photos et le chat de la soirée." : "Installe l'app Spritz Connection pour connaître tous nos prochains événements, retrouver tes billets et gagner des entrées avec le parrainage."}
@@ -595,6 +623,9 @@ export function buildThanksEmail({ event, recipientName, hasAccount, recipientEm
       : isPrivate(event) ? "" : "Tu as passé une bonne soirée ? Parles-en à tes amis et venez ensemble la prochaine fois !",
     "",
     nextEventsText(nextEvents),
+    isPrivate(event) ? "" : `Toutes les soirées et inscriptions dans l'app : ${appUrl()}/`,
+    "",
+    offersText(offers),
     "",
     `${isPrivate(event) ? "Installe l'app pour retrouver les photos et le chat de la soirée" : "Installe l'app pour connaître nos prochains événements"} : ${appUrl()}`,
     WHATSAPP_TEXT,

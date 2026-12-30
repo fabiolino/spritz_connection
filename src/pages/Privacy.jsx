@@ -41,7 +41,7 @@ const SECTIONS = [
       "Si tu es invité·e à une soirée privée : ton email sert à cette soirée (billet, rappels, photos). Tu ne reçois nos prochaines soirées que si tu coches la case prévue, et cet accord est enregistré avec sa date.",
       "Si tu nous as laissé ton email via le QR code des tables ou la page des photos d'une soirée, et que tu as accepté nos messages : t'envoyer les photos, le message de remerciement et les invitations aux prochaines soirées (désinscription en un clic dans chaque email).",
       "Si tu achètes un bon cadeau : te l'envoyer par email et permettre son utilisation (ton nom, ton email, le prénom du bénéficiaire et ton message, si tu les indiques). Ton prénom et ton message sont visibles sur le bon.",
-      "Transmettre au lieu qui accueille la soirée la liste des participants (prénom, nom, nombre de places, mobile, email, payé ou non) pour préparer l'accueil et te joindre au sujet de cette soirée.",
+      "Transmettre au lieu qui accueille la soirée la liste des participants (prénom, nom, nombre de places, mobile, email, payé ou non), y compris les accompagnants qui laissent leurs coordonnées à l'arrivée, pour préparer l'accueil et te joindre au sujet de cette soirée.",
       "Améliorer nos soirées grâce à tes notes et commentaires."
     ],
     after: "Base légale : l'exécution de ta réservation, ton consentement (invitations, newsletter, notifications, localisation) et notre intérêt légitime à améliorer le service."

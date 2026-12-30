@@ -5,7 +5,7 @@ import { colors, fonts } from "../lib/theme";
 
 // Conditions de la formule « l'app seule » pour les lieux partenaires,
 // avec l'accord de traitement des données (article 28 du RGPD).
-const UPDATED = "16 décembre 2026";
+const UPDATED = "30 décembre 2026";
 const CONTACT = "fabio@spritzconnection.fr";
 
 const SECTIONS = [
@@ -51,10 +51,10 @@ const SECTIONS = [
   {
     title: "6. Données personnelles des participants (article 28 du RGPD)",
     paragraphs: [
-      "Pour la billetterie des soirées du lieu, Spritz Connection traite pour le compte du lieu les données des personnes qui réservent : nom, prénom, téléphone, nombre de places, options choisies, statut du paiement et de l'entrée. Le lieu y accède dans son espace ; les adresses email des participants ne lui sont pas communiquées.",
-      "Spritz Connection s'engage à ne traiter ces données que pour la billetterie et la gestion des entrées des soirées du lieu ; à en garantir la confidentialité et la sécurité (accès par lien personnel, base de données hébergée dans l'Union européenne) ; à n'y faire accéder que les personnes qui en ont besoin ; à aider le lieu à répondre aux demandes des personnes concernées ; à l'informer sans délai de toute violation de données dont il aurait connaissance ; et à supprimer ou restituer ces données à la fin de la collaboration, sous réserve des obligations légales de conservation.",
-      "Les sous-traitants ultérieurs utilisés sont l'hébergeur de la base de données (Supabase, serveurs en Union européenne), l'hébergeur de l'application (Vercel, dont certains traitements ont lieu aux États-Unis, dans le cadre des clauses contractuelles types de la Commission européenne) et le service d'envoi d'emails (Brevo, France). Le lieu en est informé par les présentes et sera prévenu de tout changement.",
-      "De son côté, le lieu s'engage à n'utiliser les données consultées dans son espace que pour l'accueil des participants à ses soirées, à garder son lien d'accès confidentiel et à ne pas le partager hors de son équipe."
+      "Pour la billetterie des soirées du lieu, Spritz Connection traite pour le compte du lieu les données des personnes qui réservent : nom, prénom, téléphone, email, nombre de places, noms des accompagnants, options choisies, statut du paiement et de l'entrée. Sont aussi traités le nom, le téléphone et l'email des accompagnants qui les laissent à l'arrivée. Le lieu accède à la liste de ses soirées dans son espace. L'email n'y figure que si la personne l'a donné après avoir été informée de cette transmission. Sur la page « Espace des lieux » de spritzconnection.fr, ouverte lieu par lieu, les noms et les coordonnées ne sont plus affichés 7 jours après la soirée.",
+      "Spritz Connection s'engage à ne traiter ces données que pour la billetterie et la gestion des entrées des soirées du lieu ; à en garantir la confidentialité et la sécurité (accès par lien personnel ou par code envoyé à l'adresse email du lieu, base de données hébergée dans l'Union européenne) ; à n'y faire accéder que les personnes qui en ont besoin ; à aider le lieu à répondre aux demandes des personnes concernées ; à l'informer sans délai de toute violation de données dont il aurait connaissance ; et à supprimer ou restituer ces données à la fin de la collaboration, sous réserve des obligations légales de conservation.",
+      "Les sous-traitants ultérieurs utilisés sont l'hébergeur de la base de données (Supabase, serveurs en Union européenne), l'hébergeur de l'application (Vercel, dont certains traitements ont lieu aux États-Unis, dans le cadre des clauses contractuelles types de la Commission européenne), l'hébergeur du site spritzconnection.fr (Hatchable, société américaine : la liste passe par ses serveurs quand le lieu la consulte sur le site, sans y être conservée) et le service d'envoi d'emails (Brevo, France). Le lieu en est informé par les présentes et sera prévenu de tout changement.",
+      "De son côté, le lieu s'engage à n'utiliser les données consultées dans son espace que pour préparer l'accueil des participants et les joindre au sujet de la soirée concernée, jamais pour ses promotions ; à supprimer après la soirée tout fichier téléchargé ; à garder confidentiels son lien et ses codes d'accès et à ne pas les partager hors de son équipe."
     ]
   },
   {

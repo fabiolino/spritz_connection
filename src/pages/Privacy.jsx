@@ -55,6 +55,7 @@ const SECTIONS = [
     list: [
       "Supabase (hébergement de la base de données, serveurs dans l'Union européenne) ;",
       "Vercel (hébergement de l'application) ;",
+      "Hatchable (hébergement du site spritzconnection.fr, société américaine) : la liste des participants passe par ses serveurs quand le lieu la consulte sur le site, sans y être conservée ;",
       "SumUp (paiement en ligne) ;",
       "Brevo (envoi des emails, société française) ;",
       "les lieux partenaires qui accueillent la soirée à laquelle tu es inscrit·e (liste des participants avec leurs coordonnées et l'état du paiement, pour cette soirée uniquement)."

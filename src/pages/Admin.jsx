@@ -8,6 +8,7 @@ import AdminVenues from "../components/AdminVenues.jsx";
 import AdminMembers from "../components/AdminMembers.jsx";
 import PasswordInput from "../components/PasswordInput.jsx";
 import AdminAddRegistration from "../components/AdminAddRegistration.jsx";
+import AdminNoShows from "../components/AdminNoShows.jsx";
 import AdminExternalImports from "../components/AdminExternalImports.jsx";
 import AdminReviewTools from "../components/AdminReviewTools.jsx";
 import AdminClientFeedback from "../components/AdminClientFeedback.jsx";
@@ -1146,6 +1147,10 @@ export default function Admin() {
             {ticketNotice && <p style={{ color: colors.olive, fontSize: 12, marginTop: 6, fontWeight: 600 }}>{ticketNotice}</p>}
             {ticketsError && <p style={{ color: colors.red, fontSize: 12, marginTop: 6 }}>{ticketsError}</p>}
           </div>
+        )}
+
+        {selectedEventId && eventTickets && (
+          <AdminNoShows key={`no-shows-${selectedEventId}`} event={allEvents.find((e) => e.id === selectedEventId)} adminSecret={adminSecret} />
         )}
 
         {selectedEventId && eventTickets && ticketExtras && (

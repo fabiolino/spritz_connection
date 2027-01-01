@@ -33,8 +33,38 @@ const LOOK = {
   error: { bg: colors.red, icon: XCircle, title: "Problème de connexion" }
 };
 
+// Billet de groupe : préciser combien de personnes sont là (tout le groupe par défaut)
+function GroupCount({ token, r }) {
+  const [n, setN] = useState(r.arrived || r.person.quantity);
+  const [error, setError] = useState("");
+  async function pick(v) {
+    setError("");
+    const res = await checkin({ token, eventId: r.event.id, code: r.person.code, arrived: v });
+    if (res.result === "counted") setN(v);
+    else setError(res.message || "Pas enregistré, réessayez.");
+  }
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 6 }}>Combien sont là ?</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {Array.from({ length: r.person.quantity }, (_, i) => i + 1).map((v) => (
+          <button
+            key={v}
+            onClick={() => pick(v)}
+            aria-pressed={n === v}
+            style={{ minWidth: 44, height: 44, borderRadius: 12, border: "2px solid #fff", background: n === v ? "#fff" : "transparent", color: n === v ? colors.navy : "#fff", fontSize: 17, fontWeight: 800, cursor: "pointer" }}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      {error && <div style={{ fontSize: 13, marginTop: 6 }}>{error}</div>}
+    </div>
+  );
+}
+
 // Résultat d'un contrôle : grand écran coloré, lisible d'un coup d'œil à l'accueil
-export function CheckinResult({ r, onNext, nextLabel = "Scanner le billet suivant" }) {
+export function CheckinResult({ r, token, onNext, nextLabel = "Scanner le billet suivant" }) {
   const look = LOOK[r.result] || LOOK.error;
   const Icon = look.icon;
   const p = r.person;
@@ -55,6 +85,7 @@ export function CheckinResult({ r, onNext, nextLabel = "Scanner le billet suivan
           <div style={{ fontSize: 15, marginTop: 6, fontWeight: 700 }}>
             {p.due > 0 ? `💶 À encaisser sur place : ${euro(p.due)}${p.unpaidLink ? " (non payé en ligne, tarif sur place)" : ""}` : `✅ ${p.status}`}
           </div>
+          {token && p.quantity > 1 && r.event && (r.result === "ok" || r.result === "already") && <GroupCount token={token} r={r} />}
           {r.event && <div style={{ fontSize: 12.5, opacity: 0.9, marginTop: 6 }}>{r.event.title} · code {p.code}</div>}
         </div>
       )}
@@ -189,7 +220,7 @@ export default function TicketScanner({ token, onClose, onChecked }) {
           </div>
         )}
 
-        {result && <CheckinResult r={result} onNext={next} />}
+        {result && <CheckinResult r={result} token={token} onNext={next} />}
 
         {!result && (
           <>
@@ -222,7 +253,7 @@ export default function TicketScanner({ token, onClose, onChecked }) {
               </form>
             )}
             <p style={{ fontSize: 12.5, opacity: 0.75, lineHeight: 1.5, marginTop: 14 }}>
-              Un billet ne peut être validé qu'une fois : un deuxième passage affiche « déjà utilisé » avec l'heure du premier. Pour un billet de groupe, un seul scan fait entrer tout le groupe.
+              Un billet ne peut être validé qu'une fois : un deuxième passage affiche « déjà utilisé » avec l'heure du premier. Pour un billet de groupe, un seul scan fait entrer tout le groupe : s'il manque quelqu'un, indiquez combien de personnes sont là.
             </p>
           </>
         )}

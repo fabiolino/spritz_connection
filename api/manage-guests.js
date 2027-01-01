@@ -17,6 +17,7 @@ import { contactsFor, mediaFor, mediaDelete } from "./_contacts.js";
 import { sendListCampaign, buildUpdateHtml } from "./_announce.js";
 import { listGiftCards, cancelGiftCard } from "./_giftcards.js";
 import { sendBroadcast, listBroadcasts, broadcastAudience } from "./_broadcast.js";
+import { noShows, setArrival } from "./_noshow.js";
 import {
   addTaken,
   confirmExternalPayment,
@@ -536,6 +537,12 @@ export default async function handler(req, res) {
       if (reg.event_id && (reg.paid || reg.external) && !reg.reservation_expired_at) await addTaken(supabaseAdmin, reg.event_id, -(reg.quantity || 1));
       if (reg.event_id) await notifyWaitlist(supabaseAdmin, reg.event_id);
       return res.status(200).json({ ok: true });
+    }
+
+    // Liste des no-shows d'une soirée, et correction à la main d'une arrivée
+    if (action === "no-shows" || action === "set-arrival") {
+      const { status, ...rest } = action === "no-shows" ? await noShows(supabaseAdmin, eventId) : await setArrival(supabaseAdmin, req.body);
+      return res.status(status).json(rest);
     }
 
     // --- Lieux partenaires : liste, ajout / modification, suppression ---

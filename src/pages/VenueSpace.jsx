@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { RefreshCw, Phone, Users, Mail, Share, PlusSquare, ScanLine, CheckCircle2, Undo2 } from "lucide-react";
 import { colors, fonts } from "../lib/theme";
 import TicketScanner, { checkin } from "../components/TicketScanner.jsx";
+import { eveningEnd } from "../lib/eveningEnd";
 import VenueEvents, { markVenuePaid } from "../components/VenueEvents.jsx";
 
 function euro(n) {
@@ -83,8 +84,10 @@ export default function VenueSpace() {
 
   const now = Date.now();
   const startOfToday = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }) + "T00:00:00").getTime();
-  const upcoming = (data?.events || []).filter((e) => new Date(e.event_date).getTime() >= startOfToday);
-  const past = (data?.events || []).filter((e) => new Date(e.event_date).getTime() < startOfToday).reverse();
+  // Une soirée qui finit après minuit (Réveillon) reste ouverte au contrôle jusqu'à sa fin
+  const isOpen = (e) => new Date(e.event_date).getTime() >= startOfToday || eveningEnd(e).getTime() > now;
+  const upcoming = (data?.events || []).filter(isOpen);
+  const past = (data?.events || []).filter((e) => !isOpen(e)).reverse();
 
   return (
     <div style={{ paddingBottom: 40 }}>
@@ -210,6 +213,13 @@ function EventBlock({ e, past, token, onChange }) {
     else if (!["ok", "undone"].includes(r.result)) window.alert(r.message || "Impossible de valider ce billet.");
     onChange?.();
   }
+  async function count(p, arrived) {
+    setBusy(p.code);
+    const r = await checkin({ token, eventId: e.id, code: p.code, arrived });
+    setBusy(null);
+    if (r.result !== "counted") window.alert(r.message || "Nombre non enregistré, réessayez.");
+    onChange?.();
+  }
   const day = parisDate(e.event_date, { day: "numeric" });
   const month = parisDate(e.event_date, { month: "short" }).replace(".", "").toUpperCase();
   const weekday = parisDate(e.event_date, { weekday: "short" }).replace(".", "").toUpperCase();
@@ -229,7 +239,7 @@ function EventBlock({ e, past, token, onChange }) {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", borderBottom: `1px solid ${colors.border}` }}>
         {[
-          [past ? "Places" : "Arrivés / inscrits", past ? `${e.places}${e.seats ? ` / ${e.seats}` : ""}` : `${e.arrived || 0} / ${e.places}`],
+          ["Arrivés / inscrits", `${e.arrived || 0} / ${e.places}`],
           ["Réglé en prévente", euro(e.paid)],
           ["À encaisser sur place", euro(e.due)]
         ].map(([label, value], i) => (
@@ -239,7 +249,16 @@ function EventBlock({ e, past, token, onChange }) {
           </div>
         ))}
       </div>
-      {e.newcomers > 0 && (
+      {e.attendance && (
+        <div style={{ padding: "9px 16px", fontSize: 13, color: colors.ink, borderBottom: `1px solid ${colors.border}` }}>
+          {!e.attendance.reliable
+            ? "Trop peu d'arrivées ont été pointées : impossible de savoir qui était absent."
+            : e.attendance.noShows
+              ? <strong>{e.attendance.noShows} no-show{e.attendance.noShows > 1 ? "s" : ""}</strong>
+              : <strong>Tout le monde est venu.</strong>}
+        </div>
+      )}
+      {e.newcomers > 0 && !e.attendance && (
         <div style={{ padding: "9px 16px", background: "rgba(255,197,43,0.15)", fontSize: 12.5, color: colors.ink, borderBottom: `1px solid ${colors.border}` }}>
           ✨ <strong>
             {e.newcomers} personne{e.newcomers > 1 ? "s viennent" : " vient"} pour la première fois
@@ -266,6 +285,11 @@ function EventBlock({ e, past, token, onChange }) {
                   </span>
                 )}
               </div>
+              {p.noShow > 0 && (
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: colors.red, marginTop: 2 }}>
+                  No-show{p.quantity > 1 ? ` : ${p.noShow} sur ${p.quantity} places` : ""}
+                </div>
+              )}
               {p.with.length > 0 && <div style={{ fontSize: 12, color: colors.muted }}>avec {p.with.join(", ")}</div>}
               {p.detail.length > 0 && <div style={{ fontSize: 12.5, color: colors.ink, marginTop: 2 }}>{p.detail.join(" · ")}</div>}
               {p.source && <div style={{ fontSize: 11.5, color: colors.muted }}>via {p.source} · code {p.code}</div>}
@@ -300,6 +324,16 @@ function EventBlock({ e, past, token, onChange }) {
                 </button>
               )}
               {p.paid > 0 && <div style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>{euro(p.paid)} payé</div>}
+              {!past && p.code && p.checkedInAt && p.quantity > 1 && (
+                <label style={{ display: "block", marginTop: 6, fontSize: 12, fontWeight: 700, color: colors.navy }}>
+                  Sont là :{" "}
+                  <select value={p.arrived} disabled={busy === p.code} onChange={(ev) => count(p, Number(ev.target.value))} style={{ fontSize: 16, padding: "3px 6px", borderRadius: 8 }}>
+                    {Array.from({ length: p.quantity }, (_, k) => k + 1).map((v) => (
+                      <option key={v} value={v}>{v} sur {p.quantity}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {!past && p.code && (
                 p.checkedInAt ? (
                   <button
